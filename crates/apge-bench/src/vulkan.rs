@@ -771,12 +771,33 @@ fn write_ppm_rgb(path: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<()
         .map_err(|e| format!("failed to flush PPM file: {e}"))
 }
 
+/// Camera placement used for headless baseline and preview renders.
+#[derive(Debug, Clone, Copy)]
+pub struct CameraView {
+    /// Camera eye position.
+    pub eye: [f32; 3],
+    /// Look-at target position.
+    pub target: [f32; 3],
+}
+
 /// Renders the deterministic cave mesh offscreen for `frames` iterations and returns metrics.
 pub fn run_cave_baseline(
     mesh: &CaveMesh,
     width: u32,
     height: u32,
     frames: u64,
+    preview_path: Option<&Path>,
+) -> Result<RenderReport, String> {
+    run_mesh_baseline(mesh, width, height, frames, None, preview_path)
+}
+
+/// Renders any `CaveMesh` offscreen with an optional fixed camera and saves a `.ppm` preview.
+pub fn run_mesh_baseline(
+    mesh: &CaveMesh,
+    width: u32,
+    height: u32,
+    frames: u64,
+    fixed_camera: Option<CameraView>,
     preview_path: Option<&Path>,
 ) -> Result<RenderReport, String> {
     let ctx = init_vulkan(mesh, width, height)?;
@@ -805,9 +826,15 @@ pub fn run_cave_baseline(
     for frame in 0..frames {
         let is_last = frame + 1 == frames;
         let t = (frame as f32) / (frames.max(1) as f32);
-        let z_eye = 1.5 - t * 6.0;
-        let eye = [0.4 * (t * std::f32::consts::PI).sin(), -0.1, z_eye];
-        let target = [0.0, -0.15, z_eye - 12.0];
+        let (eye, target) = if let Some(cam) = fixed_camera {
+            (cam.eye, cam.target)
+        } else {
+            let z_eye = 1.5 - t * 6.0;
+            (
+                [0.4 * (t * std::f32::consts::PI).sin(), -0.1, z_eye],
+                [0.0, -0.15, z_eye - 12.0],
+            )
+        };
         let view = look_at(eye, target, [0.0, 1.0, 0.0]);
         let mvp = mat4_mul(proj, view);
         // SAFETY: `mvp` is `[[f32; 4]; 4]` POD (64 bytes).

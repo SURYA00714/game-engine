@@ -7,6 +7,7 @@ mod cave;
 mod chunk;
 mod physics;
 mod safety;
+mod sdf;
 mod vulkan;
 
 use std::env;
@@ -36,6 +37,8 @@ enum BenchCase {
     PhysicsSync,
     /// Resource-budget stress test verifying queue shedding and recovery (Phase 5).
     SafetyStress,
+    /// Small-scope analytic SDF carve and Marching Tetrahedra experiment (Phase 6).
+    SdfExperiment,
     /// Deliberate non-zero exit used by harness tests to prove crash preservation.
     SelfCrash,
     /// Deliberate sleep exceeding harness timeout to prove timeout enforcement.
@@ -50,6 +53,7 @@ impl BenchCase {
             "chunk_edit" => Ok(Self::ChunkEdit),
             "physics_sync" => Ok(Self::PhysicsSync),
             "safety_stress" => Ok(Self::SafetyStress),
+            "sdf_experiment" => Ok(Self::SdfExperiment),
             "self_crash" => Ok(Self::SelfCrash),
             "self_timeout" => Ok(Self::SelfTimeout),
             _ => Err(format!("unknown benchmark case: {raw}")),
@@ -63,6 +67,7 @@ impl BenchCase {
             Self::ChunkEdit => "chunk_edit",
             Self::PhysicsSync => "physics_sync",
             Self::SafetyStress => "safety_stress",
+            Self::SdfExperiment => "sdf_experiment",
             Self::SelfCrash => "self_crash",
             Self::SelfTimeout => "self_timeout",
         }
@@ -424,6 +429,65 @@ fn run_case(cfg: &Config) -> Result<BenchMetrics, String> {
                 device_name: String::from("budget-guard"),
             })
         }
+        BenchCase::SdfExperiment => {
+            let carve = sdf::SdfCarve {
+                center: [0.0, 0.3, 0.0],
+                radius: 2.0,
+            };
+            let (mesh, stats) = sdf::extract_sdf_chunk(24, 8.0, Some(carve))?;
+            let (gpu_ms_avg, val_errors, val_warnings, device_name) =
+                if let Some(preview) = cfg.save_preview.as_deref() {
+                    let cam = vulkan::CameraView {
+                        eye: [5.2, 3.8, 5.6],
+                        target: [0.0, -0.4, 0.0],
+                    };
+                    let report = vulkan::run_mesh_baseline(
+                        &mesh,
+                        DEFAULT_WIDTH,
+                        DEFAULT_HEIGHT,
+                        1,
+                        Some(cam),
+                        Some(preview),
+                    )?;
+                    (
+                        report.gpu_ms_avg,
+                        report.validation_errors,
+                        report.validation_warnings,
+                        report.device_name,
+                    )
+                } else {
+                    (0.0, 0, 0, String::from("cpu-sdf-mt"))
+                };
+
+            if cfg.show_stats {
+                let mut stderr = io::stderr().lock();
+                write_line(
+                    &mut stderr,
+                    &format!(
+                        "sdf_experiment: samples={} eval_ms={:.3} extract_ms={:.3} total_ms={:.3} verts={} tris={} gpu_ms={:.3}",
+                        stats.samples,
+                        stats.eval_ms,
+                        stats.extract_ms,
+                        stats.total_ms,
+                        stats.vertices,
+                        stats.triangles,
+                        gpu_ms_avg
+                    ),
+                );
+            }
+            Ok(BenchMetrics {
+                case: BenchCase::SdfExperiment,
+                wall_ms: stats.total_ms,
+                gpu_ms_avg,
+                rss_kb: read_rss_kb(),
+                frames: 1,
+                vertices: stats.vertices,
+                triangles: stats.triangles,
+                validation_errors: val_errors,
+                validation_warnings: val_warnings,
+                device_name,
+            })
+        }
         BenchCase::SelfCrash => Err(String::from("deliberate self_crash exit")),
         BenchCase::SelfTimeout => {
             thread::sleep(Duration::from_secs(30));
@@ -447,6 +511,7 @@ fn main() -> ExitCode {
                 "chunk_edit",
                 "physics_sync",
                 "safety_stress",
+                "sdf_experiment",
                 "self_crash",
                 "self_timeout",
             ] {
