@@ -27,10 +27,13 @@ shaders/
   cave.frag                # GLSL 450 fragment shader (cave lighting + depth fog)
 benchmarks/
   run_benchmark.py         # Crash-isolated, fsynced CSV benchmark harness
+  analyze.py               # Pure-stdlib median/p95/p99 stats & SVG chart generator
   test_harness.py          # Unit & integration tests for harness safety
   results/                 # Generated CSV/PPM outputs (gitignored)
 docs/
   environment_report.txt   # Phase 0 hardware, driver, and toolchain audit
+  phase7_comparison_report.md # Phase 7 Mesh vs. SDF comparison report (60 runs)
+  phase7_latency_chart.svg # Phase 7 median vs. p95 latency chart
   planning/                # Dated planning PDFs (chronological)
 ```
 
@@ -53,6 +56,6 @@ python3 benchmarks/run_benchmark.py --cases cave_baseline --repeats 3 --profile 
 - [x] **Phase 4:** Rapier3D collision integration (version-synced trimesh colliders, raycast correctness, 0.086 ms single-chunk sync)
 - [x] **Phase 5:** Memory/safety budgets & failure recovery (`BudgetPolicy`, `SafetyGuard`, queue flood shed 184/200 cleanly)
 - [x] **Phase 6:** Small SDF carve-and-extract experiment (Marching Tetrahedra, eval vs. extract split, Vulkan preview captured)
-- [ ] **Phase 7:** Mesh vs. SDF comparison report
+- [x] **Phase 7:** Mesh vs. SDF comparison report (60 isolated runs, median/p95/p99, SVG chart — GO for narrow Phase 8)
 - [ ] **Phase 8:** Adaptive per-chunk policy (only if justified)
 - [ ] **Phase 9:** Publication-quality results package
