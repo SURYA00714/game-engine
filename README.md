@@ -27,11 +27,13 @@ shaders/
   cave.vert                # GLSL 450 vertex shader (MVP push constant)
   cave.frag                # GLSL 450 fragment shader (cave lighting + depth fog)
 benchmarks/
+  reproduce_all.sh         # One-command reproduction for all Track A phases (70 runs + previews)
   run_benchmark.py         # Crash-isolated, fsynced CSV benchmark harness
   analyze.py               # Pure-stdlib median/p95/p99 stats & SVG chart generator
   test_harness.py          # Unit & integration tests for harness safety
   results/                 # Generated CSV/PPM outputs (gitignored)
 docs/
+  RESULTS_PACKAGE.md       # Final Track A summary (Phases 0-9, commits, visuals, caveats)
   environment_report.txt   # Phase 0 hardware, driver, and toolchain audit
   phase7_comparison_report.md # Phase 7 Mesh vs. SDF comparison report (60 runs)
   phase7_latency_chart.svg # Phase 7 median vs. p95 latency chart
@@ -60,4 +62,4 @@ python3 benchmarks/run_benchmark.py --cases cave_baseline --repeats 3 --profile 
 - [x] **Phase 6:** Small SDF carve-and-extract experiment (Marching Tetrahedra, eval vs. extract split, Vulkan preview captured)
 - [x] **Phase 7:** Mesh vs. SDF comparison report (60 isolated runs, median/p95/p99, SVG chart — GO for narrow Phase 8)
 - [x] **Phase 8:** Adaptive per-chunk policy (5.26x speedup & 69% fewer triangles vs. all-SDF on 16-chunk mixed workload)
-- [ ] **Phase 9:** Publication-quality results package
+- [x] **Phase 9:** Publication-quality results package (`docs/RESULTS_PACKAGE.md` + `benchmarks/reproduce_all.sh`)
