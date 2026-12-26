@@ -6,6 +6,7 @@
 mod cave;
 mod chunk;
 mod physics;
+mod safety;
 mod vulkan;
 
 use std::env;
@@ -33,6 +34,8 @@ enum BenchCase {
     ChunkEdit,
     /// Rapier3D per-chunk trimesh collision sync and raycast benchmark (Phase 4).
     PhysicsSync,
+    /// Resource-budget stress test verifying queue shedding and recovery (Phase 5).
+    SafetyStress,
     /// Deliberate non-zero exit used by harness tests to prove crash preservation.
     SelfCrash,
     /// Deliberate sleep exceeding harness timeout to prove timeout enforcement.
@@ -46,6 +49,7 @@ impl BenchCase {
             "cave_baseline" => Ok(Self::CaveBaseline),
             "chunk_edit" => Ok(Self::ChunkEdit),
             "physics_sync" => Ok(Self::PhysicsSync),
+            "safety_stress" => Ok(Self::SafetyStress),
             "self_crash" => Ok(Self::SelfCrash),
             "self_timeout" => Ok(Self::SelfTimeout),
             _ => Err(format!("unknown benchmark case: {raw}")),
@@ -58,6 +62,7 @@ impl BenchCase {
             Self::CaveBaseline => "cave_baseline",
             Self::ChunkEdit => "chunk_edit",
             Self::PhysicsSync => "physics_sync",
+            Self::SafetyStress => "safety_stress",
             Self::SelfCrash => "self_crash",
             Self::SelfTimeout => "self_timeout",
         }
@@ -353,6 +358,72 @@ fn run_case(cfg: &Config) -> Result<BenchMetrics, String> {
                 device_name: String::from("rapier3d-trimesh"),
             })
         }
+        BenchCase::SafetyStress => {
+            let policy = safety::BudgetPolicy {
+                max_rss_kb: 256 * 1024,
+                max_queue_depth: 16,
+                max_rebuilds_per_tick: 8,
+                max_active_chunks: 128,
+            };
+            let mut guard = safety::SafetyGuard::new(policy)?;
+            let mut world = chunk::ChunkWorld::new(CAVE_SEED, 8.0, [4, 4, 4])?;
+            let start = Instant::now();
+            let mut admitted = 0_u64;
+            let total_flood = 200_u32;
+
+            for i in 0..total_flood {
+                let x = ((i % 4) as f32) * 8.0 + 4.0;
+                let y = (((i / 4) % 4) as f32) * 8.0 + 4.0;
+                let z = (((i / 16) % 4) as f32) * 8.0 + 4.0;
+                let rss = read_rss_kb();
+                if guard
+                    .admit_edit(world.dirty_queue_len(), world.chunk_count(), rss)
+                    .is_err()
+                {
+                    continue;
+                }
+                let edit = chunk::EditSphere::new([x, y, z], 0.5, 0.25)?;
+                world.apply_edit(edit)?;
+                admitted += 1;
+            }
+            let capped_budget = guard.clamp_rebuilds(world.dirty_queue_len());
+            let stats = world.process_dirty_queue()?;
+            let wall_ms = start.elapsed().as_secs_f64() * 1_000.0;
+            let rss_kb = read_rss_kb();
+            guard
+                .check_rss(rss_kb)
+                .map_err(|rep| format!("{}: {}", rep.stage, rep.reason))?;
+
+            if cfg.show_stats {
+                let mut stderr = io::stderr().lock();
+                write_line(
+                    &mut stderr,
+                    &format!(
+                        "safety_stress: flood={} admitted={} shed={} halts={} capped_tick={} rebuilt={} rss_kb={} wall_ms={:.3}",
+                        total_flood,
+                        admitted,
+                        guard.shed_count(),
+                        guard.halt_count(),
+                        capped_budget,
+                        stats.chunks_rebuilt,
+                        rss_kb,
+                        wall_ms
+                    ),
+                );
+            }
+            Ok(BenchMetrics {
+                case: BenchCase::SafetyStress,
+                wall_ms,
+                gpu_ms_avg: 0.0,
+                rss_kb,
+                frames: guard.shed_count(),
+                vertices: stats.vertices_rebuilt,
+                triangles: stats.triangles_rebuilt,
+                validation_errors: 0,
+                validation_warnings: 0,
+                device_name: String::from("budget-guard"),
+            })
+        }
         BenchCase::SelfCrash => Err(String::from("deliberate self_crash exit")),
         BenchCase::SelfTimeout => {
             thread::sleep(Duration::from_secs(30));
@@ -375,6 +446,7 @@ fn main() -> ExitCode {
                 "cave_baseline",
                 "chunk_edit",
                 "physics_sync",
+                "safety_stress",
                 "self_crash",
                 "self_timeout",
             ] {

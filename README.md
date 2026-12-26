@@ -19,6 +19,7 @@ crates/
       cave.rs              # Deterministic rocky cave mesh generator + math (0 unsafe)
       chunk.rs             # Fixed-size chunking, strict state machine, localized edits (0 unsafe)
       physics.rs           # Rapier3D per-chunk trimesh collision sync & raycasts (0 unsafe)
+      safety.rs            # Hard resource budgets, queue shedding, recovery reports (0 unsafe)
       vulkan.rs            # Headless Vulkan baseline (only module allowed to use unsafe)
 shaders/
   cave.vert                # GLSL 450 vertex shader (MVP push constant)
@@ -49,7 +50,7 @@ python3 benchmarks/run_benchmark.py --cases cave_baseline --repeats 3 --profile 
 - [x] **Phase 2:** Deterministic mesh cave baseline (Vulkan + `ash` + 0 validation errors + GPU timestamps + RSS + PPM preview)
 - [x] **Phase 3:** Fixed-size chunking & localized edits (strict state machine, boundary tests, 11.0x localized speedup)
 - [x] **Phase 4:** Rapier3D collision integration (version-synced trimesh colliders, raycast correctness, 0.086 ms single-chunk sync)
-- [ ] **Phase 5:** Memory/safety budgets & failure recovery
+- [x] **Phase 5:** Memory/safety budgets & failure recovery (`BudgetPolicy`, `SafetyGuard`, queue flood shed 184/200 cleanly)
 - [ ] **Phase 6:** Small SDF carve-and-extract experiment
 - [ ] **Phase 7:** Mesh vs. SDF comparison report
 - [ ] **Phase 8:** Adaptive per-chunk policy (only if justified)

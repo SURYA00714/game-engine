@@ -316,6 +316,11 @@ impl ChunkWorld {
         self.chunks.len()
     }
 
+    /// Returns the number of chunks currently waiting in the dirty queue.
+    pub fn dirty_queue_len(&self) -> usize {
+        self.dirty_queue.len()
+    }
+
     /// Applies a localized edit, marking only intersecting resident chunks `Dirty`.
     /// Returns the exact list of affected resident chunk coordinates.
     pub fn apply_edit(&mut self, edit: EditSphere) -> Result<Vec<ChunkCoord>, String> {
