@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apge.local/schemas/v1/define_behavior.schema.json",
+  "title": "define_behavior",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "behavior_id", "initial_state", "states", "transitions"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "behavior_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{2,31}$"
+    },
+    "initial_state": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,23}$"
+    },
+    "states": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state_id", "action", "max_duration_s"],
+        "properties": {
+          "state_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,23}$" },
+          "action": {
+            "type": "string",
+            "enum": ["idle", "patrol", "chase", "attack", "flee", "interact", "dead"]
+          },
+          "max_duration_s": { "type": "number", "minimum": 0.0, "maximum": 120.0 }
+        }
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from_state", "to_state", "trigger", "threshold"],
+        "properties": {
+          "from_state": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,23}$" },
+          "to_state": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,23}$" },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "timer_elapsed",
+              "player_in_range",
+              "player_out_of_range",
+              "health_below",
+              "on_damage",
+              "on_interact",
+              "health_zero"
+            ]
+          },
+          "threshold": { "type": "number", "minimum": 0.0, "maximum": 10000.0 }
+        }
+      }
+    }
+  }
+}

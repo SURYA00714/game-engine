@@ -63,3 +63,8 @@ python3 benchmarks/run_benchmark.py --cases cave_baseline --repeats 3 --profile 
 - [x] **Phase 7:** Mesh vs. SDF comparison report (60 isolated runs, median/p95/p99, SVG chart — GO for narrow Phase 8)
 - [x] **Phase 8:** Adaptive per-chunk policy (5.26x speedup & 69% fewer triangles vs. all-SDF on 16-chunk mixed workload)
 - [x] **Phase 9:** Publication-quality results package (`docs/RESULTS_PACKAGE.md` + `benchmarks/reproduce_all.sh`)
+
+## Track B — Schema-Driven Godot 4 Platform
+
+- [x] **Step 1:** Strict bounded v1 JSON Schemas (`create_entity`, `define_behavior`, `place_level_layout`, `define_dialogue`), pure-stdlib validator with cross-field checks, and reference fixtures (`track_b/`)
+- [ ] **Step 2:** Deterministic compiler (Godot 4 plugin / GDExtension) — *requires Godot 4.x installed*

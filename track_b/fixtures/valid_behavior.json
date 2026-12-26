@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "behavior_id": "sentry_patrol",
+  "initial_state": "patrol",
+  "states": [
+    { "state_id": "patrol", "action": "patrol", "max_duration_s": 20.0 },
+    { "state_id": "chase", "action": "chase", "max_duration_s": 10.0 },
+    { "state_id": "attack", "action": "attack", "max_duration_s": 2.0 }
+  ],
+  "transitions": [
+    { "from_state": "patrol", "to_state": "chase", "trigger": "player_in_range", "threshold": 8.0 },
+    { "from_state": "chase", "to_state": "attack", "trigger": "player_in_range", "threshold": 2.0 },
+    { "from_state": "chase", "to_state": "patrol", "trigger": "player_out_of_range", "threshold": 12.0 }
+  ]
+}

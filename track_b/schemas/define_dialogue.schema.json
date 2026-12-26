@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apge.local/schemas/v1/define_dialogue.schema.json",
+  "title": "define_dialogue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "dialogue_id", "entry_line_id", "lines"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "dialogue_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{2,31}$"
+    },
+    "entry_line_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,23}$"
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["line_id", "speaker", "text", "choices"],
+        "properties": {
+          "line_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,23}$" },
+          "speaker": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9 _'-]+$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "choices": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "next_line_id"],
+              "properties": {
+                "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+                "next_line_id": {
+                  "type": ["string", "null"],
+                  "pattern": "^[a-z][a-z0-9_]{1,23}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

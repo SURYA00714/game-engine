@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "entity_id": "cave_sentry",
+  "entity_type": "enemy",
+  "name": "Cave Sentry",
+  "base_mesh": "capsule",
+  "stats": {
+    "max_health": 100,
+    "move_speed": 3.5,
+    "radius": 0.5
+  },
+  "optimization": {
+    "lod_tier": "lod1_standard",
+    "collision_mode": "capsule",
+    "shadow_caster": false,
+    "max_draw_distance_m": 45.0
+  },
+  "behavior_ref": "sentry_patrol"
+}
