@@ -16,6 +16,7 @@ venv/
 benchmarks/results/*.csv
 benchmarks/results/*.json
 benchmarks/results/*.png
+benchmarks/results/*.ppm
 *.log
 *.tmp
 
