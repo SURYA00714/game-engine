@@ -1,0 +1,32 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Compiled shaders
+*.spv
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Benchmarks & temporary outputs
+benchmarks/results/*.csv
+benchmarks/results/*.json
+benchmarks/results/*.png
+*.log
+*.tmp
+
+# Secrets & environment
+.env
+.env.*
+*.pem
+*.key
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

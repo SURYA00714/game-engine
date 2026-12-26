@@ -1,0 +1,145 @@
+=== ENVIRONMENT AUDIT REPORT ===
+Date: 2026-12-26T11:43:19+05:30
+
+=== OS & KERNEL ===
+Linux JAI-s 7.0.0-30-generic #30~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Fri Aug  7 13:27:52 UTC 2 x86_64 x86_64 x86_64 GNU/Linux
+Distributor ID:	Linuxmint
+Description:	Linux Mint 22.3
+Release:	22.3
+Codename:	zena
+
+=== CPU & RAM ===
+Logical CPUs: 8
+Model name:                              AMD Ryzen 3 7320U with Radeon Graphics
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+Socket(s):                               1
+               total        used        free      shared  buff/cache   available
+Mem:           7.1Gi       4.1Gi       311Mi       102Mi       3.0Gi       3.0Gi
+Swap:          9.2Gi          0B       9.2Gi
+
+=== DISK ===
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p4  106G   87G   15G  86% /
+
+=== TOOLCHAIN ===
+git version 2.43.0
+rustc 1.98.1 (48a229cea 2026-09-01)
+cargo 1.98.1 (797e8a9bc 2026-08-05)
+Python 3.12.3
+/usr/bin/vulkaninfo
+/usr/bin/glslangValidator
+/usr/bin/gh
+Glslang Version: 11:15.1.0
+ESSL Version: OpenGL ES GLSL 3.20 glslang Khronos. 15.1.0
+GLSL Version: 4.60 glslang Khronos. 15.1.0
+SPIR-V Version 0x00010600, Revision 1
+GLSL.std.450 Version 100, Revision 1
+
+=== MESA / VULKAN PACKAGES ===
+glslang-tools 15.1.0-2~ubuntu0.24.04.2
+libegl-mesa0:amd64 25.2.8-0ubuntu0.24.04.2
+libegl-mesa0:i386 25.2.8-0ubuntu0.24.04.2
+libegl1-mesa-dev:amd64 25.2.8-0ubuntu0.24.04.2
+libgl1-mesa-dev:amd64 25.2.8-0ubuntu0.24.04.2
+libgl1-mesa-dri:amd64 25.2.8-0ubuntu0.24.04.2
+libgl1-mesa-dri:i386 25.2.8-0ubuntu0.24.04.2
+libglapi-mesa:amd64 24.2.8-1ubuntu1~24.04.1
+libglm-dev 0.9.9.8+ds-7
+libglu1-mesa:amd64 9.0.2-1.1build1
+libglu1-mesa-dev:amd64 9.0.2-1.1build1
+libglx-mesa0:amd64 25.2.8-0ubuntu0.24.04.2
+libglx-mesa0:i386 25.2.8-0ubuntu0.24.04.2
+libosmesa6:amd64 25.1.7-1ubuntu2~24.04.2
+libosmesa6:i386 25.1.7-1ubuntu2~24.04.2
+libspirv-cross-c-shared-dev 2021.01.15+1.3.239.0-1build1
+libspirv-cross-c-shared0:amd64 2021.01.15+1.3.239.0-1build1
+libvulkan-dev:amd64 1.3.275.0-1build1
+libvulkan1:amd64 1.3.275.0-1build1
+libvulkan1:i386 1.3.275.0-1build1
+mesa-libgallium:amd64 25.2.8-0ubuntu0.24.04.2
+mesa-libgallium:i386 25.2.8-0ubuntu0.24.04.2
+mesa-utils 9.0.0-2
+mesa-utils-bin:amd64 9.0.0-2
+mesa-va-drivers:amd64 25.2.8-0ubuntu0.24.04.2
+mesa-va-drivers:i386 25.2.8-0ubuntu0.24.04.2
+mesa-vdpau-drivers:amd64 25.2.8-0ubuntu0.24.04.2
+mesa-vulkan-drivers:amd64 25.2.8-0ubuntu0.24.04.2
+mesa-vulkan-drivers:i386 25.2.8-0ubuntu0.24.04.2
+vulkan-tools 1.3.275.0+dfsg1-1
+vulkan-validationlayers:amd64 1.3.275.0-1
+
+=== VULKANINFO SUMMARY ===
+==========
+VULKANINFO
+==========
+
+Vulkan Instance Version: 1.3.275
+
+
+Instance Extensions: count = 24
+-------------------------------
+VK_EXT_acquire_drm_display             : extension revision 1
+VK_EXT_acquire_xlib_display            : extension revision 1
+VK_EXT_debug_report                    : extension revision 10
+VK_EXT_debug_utils                     : extension revision 2
+VK_EXT_direct_mode_display             : extension revision 1
+VK_EXT_display_surface_counter         : extension revision 1
+VK_EXT_headless_surface                : extension revision 1
+VK_EXT_surface_maintenance1            : extension revision 1
+VK_EXT_swapchain_colorspace            : extension revision 5
+VK_KHR_device_group_creation           : extension revision 1
+VK_KHR_display                         : extension revision 23
+VK_KHR_external_fence_capabilities     : extension revision 1
+VK_KHR_external_memory_capabilities    : extension revision 1
+VK_KHR_external_semaphore_capabilities : extension revision 1
+VK_KHR_get_display_properties2         : extension revision 1
+VK_KHR_get_physical_device_properties2 : extension revision 2
+VK_KHR_get_surface_capabilities2       : extension revision 1
+VK_KHR_portability_enumeration         : extension revision 1
+VK_KHR_surface                         : extension revision 25
+VK_KHR_surface_protected_capabilities  : extension revision 1
+VK_KHR_wayland_surface                 : extension revision 6
+VK_KHR_xcb_surface                     : extension revision 6
+VK_KHR_xlib_surface                    : extension revision 6
+VK_LUNARG_direct_driver_loading        : extension revision 1
+
+Instance Layers: count = 8
+--------------------------
+VK_LAYER_INTEL_nullhw             INTEL NULL HW                1.1.73   version 1
+VK_LAYER_KHRONOS_validation       Khronos Validation Layer     1.3.275  version 1
+VK_LAYER_MESA_device_select       Linux device selection layer 1.4.303  version 1
+VK_LAYER_MESA_overlay             Mesa Overlay layer           1.4.303  version 1
+VK_LAYER_VALVE_steam_fossilize_32 Steam Pipeline Caching Layer 1.3.207  version 1
+VK_LAYER_VALVE_steam_fossilize_64 Steam Pipeline Caching Layer 1.3.207  version 1
+VK_LAYER_VALVE_steam_overlay_32   Steam Overlay Layer          1.3.207  version 1
+VK_LAYER_VALVE_steam_overlay_64   Steam Overlay Layer          1.3.207  version 1
+
+Devices:
+========
+GPU0:
+	apiVersion         = 1.4.318
+	driverVersion      = 25.2.8
+	vendorID           = 0x1002
+	deviceID           = 0x1506
+	deviceType         = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU
+	deviceName         = AMD Radeon 610M (RADV RAPHAEL_MENDOCINO)
+	driverID           = DRIVER_ID_MESA_RADV
+	driverName         = radv
+	driverInfo         = Mesa 25.2.8-0ubuntu0.24.04.2
+	conformanceVersion = 1.4.0.0
+	deviceUUID         = 00000000-0300-0000-0000-000000000000
+	driverUUID         = 414d442d-4d45-5341-2d44-525600000000
+GPU1:
+	apiVersion         = 1.4.318
+	driverVersion      = 25.2.8
+	vendorID           = 0x10005
+	deviceID           = 0x0000
+	deviceType         = PHYSICAL_DEVICE_TYPE_CPU
+	deviceName         = llvmpipe (LLVM 20.1.2, 256 bits)
+	driverID           = DRIVER_ID_MESA_LLVMPIPE
+	driverName         = llvmpipe
+	driverInfo         = Mesa 25.2.8-0ubuntu0.24.04.2 (LLVM 20.1.2)
+	conformanceVersion = 1.3.1.1
+	deviceUUID         = 6d657361-3235-2e32-2e38-2d3075627500
+	driverUUID         = 6c6c766d-7069-7065-5555-494400000000
