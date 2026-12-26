@@ -25,7 +25,7 @@ class TestGeminiClient(unittest.TestCase):
         self.assertIn("optimization", gen_cfg["responseSchema"]["properties"])
 
     def test_missing_api_key_fails_cleanly(self) -> None:
-        with mock.patch.dict(os.environ, {}, clear=True):
+        with mock.patch.object(gc, "_load_env_key", return_value=""):
             with self.assertRaises(RuntimeError):
                 gc.generate_validated("create_entity", "test")
 

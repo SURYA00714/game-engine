@@ -71,7 +71,9 @@ def main() -> int:
     print(f"    [ok] dialogue_id={dialogue['dialogue_id']} lines={len(dialogue['lines'])}")
 
     print("2/4 Compiling deterministic Godot 4 .tscn...")
-    manifest = compiler.compile_scene([entity], [behavior], level, [dialogue], OUT_DIR)
+    manifest = compiler.compile_scene(
+        [entity], [behavior], level, [dialogue], OUT_DIR, attach_runtime=True
+    )
     scene_path = OUT_DIR / manifest["scene_file"]
     print(f"    [ok] scene={scene_path}")
     print(f"    [ok] sha256={manifest['scene_sha256']} nodes={manifest['node_count']}")
