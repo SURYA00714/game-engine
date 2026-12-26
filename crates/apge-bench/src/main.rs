@@ -3,6 +3,7 @@
 //! Runs a single, isolated benchmark case specified via `--case` and emits
 //! one strict JSON line to stdout for consumption by `benchmarks/run_benchmark.py`.
 
+mod adaptive;
 mod cave;
 mod chunk;
 mod physics;
@@ -39,6 +40,8 @@ enum BenchCase {
     SafetyStress,
     /// Small-scope analytic SDF carve and Marching Tetrahedra experiment (Phase 6).
     SdfExperiment,
+    /// Mixed-workload adaptive Mesh+SDF policy vs all-SDF baseline (Phase 8).
+    AdaptivePolicy,
     /// Deliberate non-zero exit used by harness tests to prove crash preservation.
     SelfCrash,
     /// Deliberate sleep exceeding harness timeout to prove timeout enforcement.
@@ -54,6 +57,7 @@ impl BenchCase {
             "physics_sync" => Ok(Self::PhysicsSync),
             "safety_stress" => Ok(Self::SafetyStress),
             "sdf_experiment" => Ok(Self::SdfExperiment),
+            "adaptive_policy" => Ok(Self::AdaptivePolicy),
             "self_crash" => Ok(Self::SelfCrash),
             "self_timeout" => Ok(Self::SelfTimeout),
             _ => Err(format!("unknown benchmark case: {raw}")),
@@ -68,6 +72,7 @@ impl BenchCase {
             Self::PhysicsSync => "physics_sync",
             Self::SafetyStress => "safety_stress",
             Self::SdfExperiment => "sdf_experiment",
+            Self::AdaptivePolicy => "adaptive_policy",
             Self::SelfCrash => "self_crash",
             Self::SelfTimeout => "self_timeout",
         }
@@ -488,6 +493,44 @@ fn run_case(cfg: &Config) -> Result<BenchMetrics, String> {
                 device_name,
             })
         }
+        BenchCase::AdaptivePolicy => {
+            let report =
+                adaptive::run_mixed_workload(CAVE_SEED, adaptive::AdaptivePolicy::default())?;
+            let speedup = if report.adaptive_ms > 0.0 {
+                report.all_sdf_ms / report.adaptive_ms
+            } else {
+                0.0
+            };
+            if cfg.show_stats {
+                let mut stderr = io::stderr().lock();
+                write_line(
+                    &mut stderr,
+                    &format!(
+                        "adaptive_policy: chunks={} mesh={} sdf={} all_sdf_ms={:.3} adaptive_ms={:.3} speedup={:.2}x all_sdf_tris={} adaptive_tris={}",
+                        report.total_chunks,
+                        report.mesh_chunks,
+                        report.sdf_chunks,
+                        report.all_sdf_ms,
+                        report.adaptive_ms,
+                        speedup,
+                        report.all_sdf_tris,
+                        report.adaptive_tris
+                    ),
+                );
+            }
+            Ok(BenchMetrics {
+                case: BenchCase::AdaptivePolicy,
+                wall_ms: report.adaptive_ms,
+                gpu_ms_avg: 0.0,
+                rss_kb: read_rss_kb(),
+                frames: report.sdf_chunks,
+                vertices: report.all_sdf_tris,
+                triangles: report.adaptive_tris,
+                validation_errors: 0,
+                validation_warnings: 0,
+                device_name: String::from("adaptive-mesh-sdf"),
+            })
+        }
         BenchCase::SelfCrash => Err(String::from("deliberate self_crash exit")),
         BenchCase::SelfTimeout => {
             thread::sleep(Duration::from_secs(30));
@@ -512,6 +555,7 @@ fn main() -> ExitCode {
                 "physics_sync",
                 "safety_stress",
                 "sdf_experiment",
+                "adaptive_policy",
                 "self_crash",
                 "self_timeout",
             ] {

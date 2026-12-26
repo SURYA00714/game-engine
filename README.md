@@ -15,6 +15,7 @@ crates/
   apge-bench/              # Benchmark runner + cave mesh + isolated `ash` Vulkan renderer
     build.rs               # Compiles shaders/*.vert,*.frag -> SPIR-V via glslangValidator
     src/
+      adaptive.rs          # Adaptive per-chunk Mesh vs. SDF promotion policy (0 unsafe)
       main.rs              # CLI, metrics JSON, RSS sampling (0 unsafe)
       cave.rs              # Deterministic rocky cave mesh generator + math (0 unsafe)
       chunk.rs             # Fixed-size chunking, strict state machine, localized edits (0 unsafe)
@@ -34,6 +35,7 @@ docs/
   environment_report.txt   # Phase 0 hardware, driver, and toolchain audit
   phase7_comparison_report.md # Phase 7 Mesh vs. SDF comparison report (60 runs)
   phase7_latency_chart.svg # Phase 7 median vs. p95 latency chart
+  phase8_adaptive_chart.svg # Phase 8 All-SDF vs. Adaptive Mesh+SDF chart
   planning/                # Dated planning PDFs (chronological)
 ```
 
@@ -57,5 +59,5 @@ python3 benchmarks/run_benchmark.py --cases cave_baseline --repeats 3 --profile 
 - [x] **Phase 5:** Memory/safety budgets & failure recovery (`BudgetPolicy`, `SafetyGuard`, queue flood shed 184/200 cleanly)
 - [x] **Phase 6:** Small SDF carve-and-extract experiment (Marching Tetrahedra, eval vs. extract split, Vulkan preview captured)
 - [x] **Phase 7:** Mesh vs. SDF comparison report (60 isolated runs, median/p95/p99, SVG chart — GO for narrow Phase 8)
-- [ ] **Phase 8:** Adaptive per-chunk policy (only if justified)
+- [x] **Phase 8:** Adaptive per-chunk policy (5.26x speedup & 69% fewer triangles vs. all-SDF on 16-chunk mixed workload)
 - [ ] **Phase 9:** Publication-quality results package
