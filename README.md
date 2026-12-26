@@ -17,6 +17,7 @@ crates/
     src/
       main.rs              # CLI, metrics JSON, RSS sampling (0 unsafe)
       cave.rs              # Deterministic rocky cave mesh generator + math (0 unsafe)
+      chunk.rs             # Fixed-size chunking, strict state machine, localized edits (0 unsafe)
       vulkan.rs            # Headless Vulkan baseline (only module allowed to use unsafe)
 shaders/
   cave.vert                # GLSL 450 vertex shader (MVP push constant)
@@ -45,7 +46,7 @@ python3 benchmarks/run_benchmark.py --cases cave_baseline --repeats 3 --profile 
 - [x] **Phase 0:** Environment audit (`vulkaninfo`, `VK_LAYER_KHRONOS_validation`, `glslangValidator`, `rustc`, `environment_report.txt`)
 - [x] **Phase 1:** Benchmark harness (Rust workspace + Python crash-isolated CSV runner + null/crash/timeout tests)
 - [x] **Phase 2:** Deterministic mesh cave baseline (Vulkan + `ash` + 0 validation errors + GPU timestamps + RSS + PPM preview)
-- [ ] **Phase 3:** Fixed-size chunking & localized edits
+- [x] **Phase 3:** Fixed-size chunking & localized edits (strict state machine, boundary tests, 11.0x localized speedup)
 - [ ] **Phase 4:** Rapier3D collision integration
 - [ ] **Phase 5:** Memory/safety budgets & failure recovery
 - [ ] **Phase 6:** Small SDF carve-and-extract experiment

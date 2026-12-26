@@ -4,6 +4,7 @@
 //! one strict JSON line to stdout for consumption by `benchmarks/run_benchmark.py`.
 
 mod cave;
+mod chunk;
 mod vulkan;
 
 use std::env;
@@ -27,6 +28,8 @@ enum BenchCase {
     Null,
     /// Deterministic headless Vulkan cave mesh baseline (Phase 2).
     CaveBaseline,
+    /// Fixed-size spatial chunking and localized edit latency benchmark (Phase 3).
+    ChunkEdit,
     /// Deliberate non-zero exit used by harness tests to prove crash preservation.
     SelfCrash,
     /// Deliberate sleep exceeding harness timeout to prove timeout enforcement.
@@ -38,6 +41,7 @@ impl BenchCase {
         match raw {
             "null" => Ok(Self::Null),
             "cave_baseline" => Ok(Self::CaveBaseline),
+            "chunk_edit" => Ok(Self::ChunkEdit),
             "self_crash" => Ok(Self::SelfCrash),
             "self_timeout" => Ok(Self::SelfTimeout),
             _ => Err(format!("unknown benchmark case: {raw}")),
@@ -48,6 +52,7 @@ impl BenchCase {
         match self {
             Self::Null => "null",
             Self::CaveBaseline => "cave_baseline",
+            Self::ChunkEdit => "chunk_edit",
             Self::SelfCrash => "self_crash",
             Self::SelfTimeout => "self_timeout",
         }
@@ -248,6 +253,59 @@ fn run_case(cfg: &Config) -> Result<BenchMetrics, String> {
                 device_name: report.device_name,
             })
         }
+        BenchCase::ChunkEdit => {
+            let chunk_size = 8.0_f32;
+            let mut world = chunk::ChunkWorld::new(CAVE_SEED, chunk_size, [4, 4, 4])?;
+            let edits = [
+                chunk::EditSphere::new([12.0, 12.0, 12.0], 0.5, 0.4)?, // center (1 chunk)
+                chunk::EditSphere::new([16.0, 12.0, 12.0], 0.5, 0.4)?, // face (2 chunks)
+                chunk::EditSphere::new([16.0, 16.0, 12.0], 0.5, 0.4)?, // edge (4 chunks)
+                chunk::EditSphere::new([16.0, 16.0, 16.0], 0.5, 0.4)?, // corner (8 chunks)
+            ];
+            let mut total_latency_ms = 0.0_f64;
+            let mut total_rebuilt_chunks = 0_u64;
+            let mut last_rebuilt_verts = 0_u64;
+            let mut last_rebuilt_tris = 0_u64;
+            for edit in edits {
+                world.apply_edit(edit)?;
+                let stats = world.process_dirty_queue()?;
+                total_latency_ms += stats.latency_ms;
+                total_rebuilt_chunks += stats.chunks_rebuilt;
+                last_rebuilt_verts += stats.vertices_rebuilt;
+                last_rebuilt_tris += stats.triangles_rebuilt;
+            }
+            let full = world.rebuild_all_baseline()?;
+            if cfg.show_stats {
+                let mut stderr = io::stderr().lock();
+                write_line(
+                    &mut stderr,
+                    &format!(
+                        "chunk_edit: chunks_total={} localized_rebuilt={} localized_ms={:.3} full_world_ms={:.3} speedup={:.1}x",
+                        world.chunk_count(),
+                        total_rebuilt_chunks,
+                        total_latency_ms,
+                        full.latency_ms,
+                        if total_latency_ms > 0.0 {
+                            (full.latency_ms * edits.len() as f64) / total_latency_ms
+                        } else {
+                            0.0
+                        }
+                    ),
+                );
+            }
+            Ok(BenchMetrics {
+                case: BenchCase::ChunkEdit,
+                wall_ms: total_latency_ms / (edits.len() as f64),
+                gpu_ms_avg: 0.0,
+                rss_kb: read_rss_kb(),
+                frames: total_rebuilt_chunks,
+                vertices: last_rebuilt_verts,
+                triangles: last_rebuilt_tris,
+                validation_errors: 0,
+                validation_warnings: 0,
+                device_name: String::from("cpu-chunk-grid"),
+            })
+        }
         BenchCase::SelfCrash => Err(String::from("deliberate self_crash exit")),
         BenchCase::SelfTimeout => {
             thread::sleep(Duration::from_secs(30));
@@ -265,7 +323,13 @@ fn main() -> ExitCode {
         Ok(cfg) => cfg,
         Err(msg) if msg == "__LIST_CASES__" => {
             let mut out = io::stdout().lock();
-            for name in ["null", "cave_baseline", "self_crash", "self_timeout"] {
+            for name in [
+                "null",
+                "cave_baseline",
+                "chunk_edit",
+                "self_crash",
+                "self_timeout",
+            ] {
                 write_line(&mut out, name);
             }
             return ExitCode::SUCCESS;
