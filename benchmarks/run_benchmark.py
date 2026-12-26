@@ -36,8 +36,13 @@ CSV_FIELDS = [
     "status",
     "exit_code",
     "wall_ms",
+    "gpu_ms_avg",
     "rss_kb",
     "frames",
+    "vertices",
+    "triangles",
+    "validation_errors",
+    "device_name",
     "notes",
 ]
 
@@ -86,7 +91,17 @@ def validate_metrics_json(raw_stdout: str, expected_case: str) -> dict[str, Any]
     if not isinstance(payload, dict):
         raise ValueError("JSON output must be an object")
 
-    required = {"case", "wall_ms", "rss_kb", "frames"}
+    required = {
+        "case",
+        "wall_ms",
+        "gpu_ms_avg",
+        "rss_kb",
+        "frames",
+        "vertices",
+        "triangles",
+        "validation_errors",
+        "device_name",
+    }
     missing = required - payload.keys()
     if missing:
         raise ValueError(f"missing JSON fields: {sorted(missing)}")
@@ -96,16 +111,20 @@ def validate_metrics_json(raw_stdout: str, expected_case: str) -> dict[str, Any]
             f"case mismatch: expected {expected_case!r}, got {payload['case']!r}"
         )
 
-    wall_ms = payload["wall_ms"]
-    if isinstance(wall_ms, bool) or not isinstance(wall_ms, (int, float)):
-        raise ValueError("wall_ms must be numeric")
-    if not math.isfinite(wall_ms) or wall_ms < 0.0:
-        raise ValueError(f"wall_ms out of range: {wall_ms!r}")
+    for float_field in ("wall_ms", "gpu_ms_avg"):
+        val = payload[float_field]
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            raise ValueError(f"{float_field} must be numeric")
+        if not math.isfinite(val) or val < 0.0:
+            raise ValueError(f"{float_field} out of range: {val!r}")
 
-    for int_field in ("rss_kb", "frames"):
+    for int_field in ("rss_kb", "frames", "vertices", "triangles", "validation_errors"):
         val = payload[int_field]
         if isinstance(val, bool) or not isinstance(val, int) or val < 0:
             raise ValueError(f"{int_field} must be a non-negative integer")
+
+    if not isinstance(payload["device_name"], str) or not payload["device_name"]:
+        raise ValueError("device_name must be a non-empty string")
 
     return payload
 
@@ -133,8 +152,13 @@ def run_single(
         "status": "error",
         "exit_code": "",
         "wall_ms": "",
+        "gpu_ms_avg": "",
         "rss_kb": "",
         "frames": "",
+        "vertices": "",
+        "triangles": "",
+        "validation_errors": "",
+        "device_name": "",
         "notes": "",
     }
 
@@ -174,8 +198,13 @@ def run_single(
 
     row["status"] = "ok"
     row["wall_ms"] = f"{metrics['wall_ms']:.3f}"
+    row["gpu_ms_avg"] = f"{metrics['gpu_ms_avg']:.3f}"
     row["rss_kb"] = metrics["rss_kb"]
     row["frames"] = metrics["frames"]
+    row["vertices"] = metrics["vertices"]
+    row["triangles"] = metrics["triangles"]
+    row["validation_errors"] = metrics["validation_errors"]
+    row["device_name"] = metrics["device_name"]
     return row
 
 
@@ -295,7 +324,7 @@ def run_suite(
                     )
                 else:
                     print(
-                        f"[ok] case={case} run={run_index} wall_ms={row['wall_ms']} rss_kb={row['rss_kb']}"
+                        f"[ok] case={case} run={run_index} wall_ms={row['wall_ms']} gpu_ms={row['gpu_ms_avg']} rss_kb={row['rss_kb']} tris={row['triangles']} dev=\"{row['device_name']}\""
                     )
     return 1 if failures else 0
 

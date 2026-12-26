@@ -12,21 +12,39 @@ Low-end-hardware-first game engineering project executed **phase by phase** with
 ```text
 Cargo.toml                 # Rust workspace (unsafe_code = deny, strict clippy lints)
 crates/
-  apge-bench/              # Phase 1 benchmark runner binary (std-only)
+  apge-bench/              # Benchmark runner + cave mesh + isolated `ash` Vulkan renderer
+    build.rs               # Compiles shaders/*.vert,*.frag -> SPIR-V via glslangValidator
+    src/
+      main.rs              # CLI, metrics JSON, RSS sampling (0 unsafe)
+      cave.rs              # Deterministic rocky cave mesh generator + math (0 unsafe)
+      vulkan.rs            # Headless Vulkan baseline (only module allowed to use unsafe)
+shaders/
+  cave.vert                # GLSL 450 vertex shader (MVP push constant)
+  cave.frag                # GLSL 450 fragment shader (cave lighting + depth fog)
 benchmarks/
   run_benchmark.py         # Crash-isolated, fsynced CSV benchmark harness
   test_harness.py          # Unit & integration tests for harness safety
-  results/                 # Generated CSV outputs (gitignored)
+  results/                 # Generated CSV/PPM outputs (gitignored)
 docs/
   environment_report.txt   # Phase 0 hardware, driver, and toolchain audit
   planning/                # Dated planning PDFs (chronological)
+```
+
+## Quick Preview & Stats (Phase 2)
+
+```bash
+# Render with Khronos validation layers, print stats, save preview image
+cargo run -- --case cave_baseline --frames 30 --stats --save-preview benchmarks/results/cave_preview.ppm
+
+# Run 3 isolated release benchmark runs into CSV
+python3 benchmarks/run_benchmark.py --cases cave_baseline --repeats 3 --profile release
 ```
 
 ## Phase Tracker (Track A)
 
 - [x] **Phase 0:** Environment audit (`vulkaninfo`, `VK_LAYER_KHRONOS_validation`, `glslangValidator`, `rustc`, `environment_report.txt`)
 - [x] **Phase 1:** Benchmark harness (Rust workspace + Python crash-isolated CSV runner + null/crash/timeout tests)
-- [ ] **Phase 2:** Deterministic mesh cave baseline (Vulkan + validation layers + timestamps + RSS)
+- [x] **Phase 2:** Deterministic mesh cave baseline (Vulkan + `ash` + 0 validation errors + GPU timestamps + RSS + PPM preview)
 - [ ] **Phase 3:** Fixed-size chunking & localized edits
 - [ ] **Phase 4:** Rapier3D collision integration
 - [ ] **Phase 5:** Memory/safety budgets & failure recovery

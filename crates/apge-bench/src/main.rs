@@ -1,22 +1,32 @@
-//! Phase 1 benchmark runner binary (`apge-bench`).
+//! APGE benchmark runner binary (`apge-bench`).
 //!
 //! Runs a single, isolated benchmark case specified via `--case` and emits
 //! one strict JSON line to stdout for consumption by `benchmarks/run_benchmark.py`.
 
+mod cave;
+mod vulkan;
+
 use std::env;
 use std::fs;
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
 
 const MAX_DURATION_MS: u64 = 5_000;
+const MAX_FRAMES: u64 = 1_000;
+const DEFAULT_WIDTH: u32 = 1280;
+const DEFAULT_HEIGHT: u32 = 720;
+const CAVE_SEED: u32 = 20_261_226;
 
-/// Supported benchmark cases for Phase 1.
+/// Supported benchmark cases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum BenchCase {
     /// Trivial sleep-only baseline verifying end-to-end harness plumbing.
     Null,
+    /// Deterministic headless Vulkan cave mesh baseline (Phase 2).
+    CaveBaseline,
     /// Deliberate non-zero exit used by harness tests to prove crash preservation.
     SelfCrash,
     /// Deliberate sleep exceeding harness timeout to prove timeout enforcement.
@@ -27,6 +37,7 @@ impl BenchCase {
     fn parse(raw: &str) -> Result<Self, String> {
         match raw {
             "null" => Ok(Self::Null),
+            "cave_baseline" => Ok(Self::CaveBaseline),
             "self_crash" => Ok(Self::SelfCrash),
             "self_timeout" => Ok(Self::SelfTimeout),
             _ => Err(format!("unknown benchmark case: {raw}")),
@@ -36,6 +47,7 @@ impl BenchCase {
     const fn as_str(self) -> &'static str {
         match self {
             Self::Null => "null",
+            Self::CaveBaseline => "cave_baseline",
             Self::SelfCrash => "self_crash",
             Self::SelfTimeout => "self_timeout",
         }
@@ -43,10 +55,13 @@ impl BenchCase {
 }
 
 /// Validated CLI arguments.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Config {
     case: BenchCase,
     duration_ms: u64,
+    frames: u64,
+    save_preview: Option<PathBuf>,
+    show_stats: bool,
 }
 
 impl Config {
@@ -57,6 +72,9 @@ impl Config {
         let mut iter = args.into_iter();
         let mut case: Option<BenchCase> = None;
         let mut duration_ms: u64 = 10;
+        let mut frames: u64 = 30;
+        let mut save_preview: Option<PathBuf> = None;
+        let mut show_stats = false;
 
         while let Some(flag) = iter.next() {
             match flag.as_str() {
@@ -80,6 +98,30 @@ impl Config {
                     }
                     duration_ms = parsed;
                 }
+                "--frames" => {
+                    let val = iter
+                        .next()
+                        .ok_or_else(|| String::from("--frames requires a value"))?;
+                    let parsed = val
+                        .parse::<u64>()
+                        .map_err(|_| format!("invalid --frames value: {val}"))?;
+                    if parsed == 0 || parsed > MAX_FRAMES {
+                        return Err(format!("--frames must be between 1 and {MAX_FRAMES}"));
+                    }
+                    frames = parsed;
+                }
+                "--save-preview" => {
+                    let val = iter
+                        .next()
+                        .ok_or_else(|| String::from("--save-preview requires a path"))?;
+                    if val.is_empty() || val.contains('\0') {
+                        return Err(String::from("invalid --save-preview path"));
+                    }
+                    save_preview = Some(PathBuf::from(val));
+                }
+                "--stats" => {
+                    show_stats = true;
+                }
                 "--list-cases" => {
                     return Err(String::from("__LIST_CASES__"));
                 }
@@ -88,27 +130,61 @@ impl Config {
         }
 
         let case = case.ok_or_else(|| String::from("missing required flag: --case"))?;
-        Ok(Self { case, duration_ms })
+        Ok(Self {
+            case,
+            duration_ms,
+            frames,
+            save_preview,
+            show_stats,
+        })
     }
 }
 
 /// Measured output of a single benchmark run.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 struct BenchMetrics {
     case: BenchCase,
     wall_ms: f64,
+    gpu_ms_avg: f64,
     rss_kb: u64,
     frames: u64,
+    vertices: u64,
+    triangles: u64,
+    validation_errors: u64,
+    validation_warnings: u64,
+    device_name: String,
 }
 
 impl BenchMetrics {
-    fn to_json_line(self) -> String {
+    fn to_json_line(&self) -> String {
+        let escaped_dev = self.device_name.replace('\\', "\\\\").replace('"', "\\\"");
         format!(
-            "{{\"case\":\"{}\",\"wall_ms\":{:.3},\"rss_kb\":{},\"frames\":{}}}",
+            "{{\"case\":\"{}\",\"wall_ms\":{:.3},\"gpu_ms_avg\":{:.3},\"rss_kb\":{},\"frames\":{},\"vertices\":{},\"triangles\":{},\"validation_errors\":{},\"device_name\":\"{}\"}}",
             self.case.as_str(),
             self.wall_ms,
+            self.gpu_ms_avg,
             self.rss_kb,
-            self.frames
+            self.frames,
+            self.vertices,
+            self.triangles,
+            self.validation_errors,
+            escaped_dev
+        )
+    }
+
+    fn format_stats(&self) -> String {
+        format!(
+            "case={} device=\"{}\" frames={} wall_ms={:.3} gpu_ms_avg={:.3} rss_kb={} verts={} tris={} val_errors={} val_warnings={}",
+            self.case.as_str(),
+            self.device_name,
+            self.frames,
+            self.wall_ms,
+            self.gpu_ms_avg,
+            self.rss_kb,
+            self.vertices,
+            self.triangles,
+            self.validation_errors,
+            self.validation_warnings
         )
     }
 }
@@ -131,7 +207,7 @@ fn parse_vm_rss_kb(status_text: &str) -> Option<u64> {
     None
 }
 
-fn run_case(cfg: Config) -> Result<BenchMetrics, String> {
+fn run_case(cfg: &Config) -> Result<BenchMetrics, String> {
     match cfg.case {
         BenchCase::Null => {
             let start = Instant::now();
@@ -140,8 +216,36 @@ fn run_case(cfg: Config) -> Result<BenchMetrics, String> {
             Ok(BenchMetrics {
                 case: BenchCase::Null,
                 wall_ms,
+                gpu_ms_avg: 0.0,
                 rss_kb: read_rss_kb(),
                 frames: 0,
+                vertices: 0,
+                triangles: 0,
+                validation_errors: 0,
+                validation_warnings: 0,
+                device_name: String::from("none"),
+            })
+        }
+        BenchCase::CaveBaseline => {
+            let mesh = cave::generate_cave_mesh(CAVE_SEED, 96, 48);
+            let report = vulkan::run_cave_baseline(
+                &mesh,
+                DEFAULT_WIDTH,
+                DEFAULT_HEIGHT,
+                cfg.frames,
+                cfg.save_preview.as_deref(),
+            )?;
+            Ok(BenchMetrics {
+                case: BenchCase::CaveBaseline,
+                wall_ms: report.cpu_ms_avg,
+                gpu_ms_avg: report.gpu_ms_avg,
+                rss_kb: read_rss_kb(),
+                frames: report.frames,
+                vertices: report.vertices,
+                triangles: report.triangles,
+                validation_errors: report.validation_errors,
+                validation_warnings: report.validation_warnings,
+                device_name: report.device_name,
             })
         }
         BenchCase::SelfCrash => Err(String::from("deliberate self_crash exit")),
@@ -161,9 +265,9 @@ fn main() -> ExitCode {
         Ok(cfg) => cfg,
         Err(msg) if msg == "__LIST_CASES__" => {
             let mut out = io::stdout().lock();
-            write_line(&mut out, "null");
-            write_line(&mut out, "self_crash");
-            write_line(&mut out, "self_timeout");
+            for name in ["null", "cave_baseline", "self_crash", "self_timeout"] {
+                write_line(&mut out, name);
+            }
             return ExitCode::SUCCESS;
         }
         Err(err) => {
@@ -173,8 +277,12 @@ fn main() -> ExitCode {
         }
     };
 
-    match run_case(cfg) {
+    match run_case(&cfg) {
         Ok(metrics) => {
+            if cfg.show_stats {
+                let mut stderr = io::stderr().lock();
+                write_line(&mut stderr, &metrics.format_stats());
+            }
             let mut out = io::stdout().lock();
             if writeln!(out, "{}", metrics.to_json_line()).is_err() {
                 return ExitCode::from(1);
@@ -205,7 +313,10 @@ mod tests {
             cfg,
             Ok(Config {
                 case: BenchCase::Null,
-                duration_ms: 25
+                duration_ms: 25,
+                frames: 30,
+                save_preview: None,
+                show_stats: false,
             })
         );
     }
@@ -228,6 +339,24 @@ mod tests {
     }
 
     #[test]
+    fn parse_rejects_invalid_frames() {
+        let zero = Config::parse([
+            String::from("--case"),
+            String::from("cave_baseline"),
+            String::from("--frames"),
+            String::from("0"),
+        ]);
+        let too_many = Config::parse([
+            String::from("--case"),
+            String::from("cave_baseline"),
+            String::from("--frames"),
+            String::from("9999"),
+        ]);
+        assert!(zero.is_err());
+        assert!(too_many.is_err());
+    }
+
+    #[test]
     fn parse_rejects_missing_case() {
         let cfg = Config::parse(Vec::<String>::new());
         assert!(cfg.is_err());
@@ -242,9 +371,12 @@ mod tests {
 
     #[test]
     fn null_case_produces_valid_metrics() {
-        let res = run_case(Config {
+        let res = run_case(&Config {
             case: BenchCase::Null,
             duration_ms: 5,
+            frames: 1,
+            save_preview: None,
+            show_stats: false,
         });
         assert!(res.is_ok());
         if let Ok(m) = res {
