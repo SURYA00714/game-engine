@@ -10,6 +10,13 @@ Low-end-hardware-first game engineering project executed **phase by phase** with
 ## Repository Layout
 
 ```text
+Cargo.toml                 # Rust workspace (unsafe_code = deny, strict clippy lints)
+crates/
+  apge-bench/              # Phase 1 benchmark runner binary (std-only)
+benchmarks/
+  run_benchmark.py         # Crash-isolated, fsynced CSV benchmark harness
+  test_harness.py          # Unit & integration tests for harness safety
+  results/                 # Generated CSV outputs (gitignored)
 docs/
   environment_report.txt   # Phase 0 hardware, driver, and toolchain audit
   planning/                # Dated planning PDFs (chronological)
@@ -18,7 +25,7 @@ docs/
 ## Phase Tracker (Track A)
 
 - [x] **Phase 0:** Environment audit (`vulkaninfo`, `VK_LAYER_KHRONOS_validation`, `glslangValidator`, `rustc`, `environment_report.txt`)
-- [ ] **Phase 1:** Benchmark harness (Rust workspace + Python crash-isolated CSV runner + null benchmark)
+- [x] **Phase 1:** Benchmark harness (Rust workspace + Python crash-isolated CSV runner + null/crash/timeout tests)
 - [ ] **Phase 2:** Deterministic mesh cave baseline (Vulkan + validation layers + timestamps + RSS)
 - [ ] **Phase 3:** Fixed-size chunking & localized edits
 - [ ] **Phase 4:** Rapier3D collision integration
