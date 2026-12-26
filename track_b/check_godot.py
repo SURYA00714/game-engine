@@ -28,6 +28,11 @@ def find_godot4() -> Path | None:
         p = local_bin / name
         if p.is_file():
             candidates.append(p)
+    repo_godot = TRACK_B.parent / "godot"
+    if repo_godot.is_dir():
+        for p in sorted(repo_godot.glob("Godot_v4*"), reverse=True):
+            if p.is_file():
+                candidates.append(p)
 
     for path in candidates:
         try:

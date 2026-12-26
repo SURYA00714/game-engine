@@ -95,18 +95,34 @@ def extract_and_validate(schema_name: str, api_response: dict[str, Any]) -> dict
     return tv.validate_document(schema_name, data)
 
 
+def _load_env_key(env_name: str = "GEMINI_API_KEY") -> str:
+    val = os.environ.get(env_name, "").strip()
+    if val:
+        return val
+    env_file = Path(__file__).resolve().parent.parent / ".env"
+    if env_file.is_file():
+        for raw in env_file.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            if k.strip() == env_name:
+                return v.strip().strip('"').strip("'")
+    return ""
+
+
 def generate_validated(
     schema_name: str,
     prompt: str,
     model: str = DEFAULT_MODEL,
     timeout_s: float = 30.0,
 ) -> dict[str, Any]:
-    """Calls Gemini API using `GEMINI_API_KEY` from env and returns validated schema JSON."""
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    """Calls Gemini API using `GEMINI_API_KEY` from env or `.env` and returns validated JSON."""
+    api_key = _load_env_key("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError(
-            "GEMINI_API_KEY is not set in environment. "
-            "Export it in your shell (never hardcode or commit it)."
+            "GEMINI_API_KEY is not set in environment or .env. "
+            "Paste it after GEMINI_API_KEY= in .env (never commit or paste in chat)."
         )
     if not model.replace("-", "").replace(".", "").isalnum():
         raise ValueError(f"invalid model identifier: {model!r}")
