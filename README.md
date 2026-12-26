@@ -67,4 +67,6 @@ python3 benchmarks/run_benchmark.py --cases cave_baseline --repeats 3 --profile 
 ## Track B — Schema-Driven Godot 4 Platform
 
 - [x] **Step 1:** Strict bounded v1 JSON Schemas (`create_entity`, `define_behavior`, `place_level_layout`, `define_dialogue`), pure-stdlib validator with cross-field checks, and reference fixtures (`track_b/`)
-- [ ] **Step 2:** Deterministic compiler (Godot 4 plugin / GDExtension) — *requires Godot 4.x installed*
+- [x] **Step 2:** Deterministic compiler (`track_b/compiler.py`: validated JSON → Godot 4 `format=3` `.tscn` + static data, zero generated code)
+- [x] **Step 3:** Headless verification script & test suite (`track_b/godot_verify.gd`, `track_b/test_compiler.py`) — *auto-runs `godot4 --headless` once Godot 4.x is installed*
+- [ ] **Step 4:** Wire in an AI API (manual/low-volume, grammar-constrained JSON output)
