@@ -5,6 +5,7 @@
 
 mod cave;
 mod chunk;
+mod physics;
 mod vulkan;
 
 use std::env;
@@ -30,6 +31,8 @@ enum BenchCase {
     CaveBaseline,
     /// Fixed-size spatial chunking and localized edit latency benchmark (Phase 3).
     ChunkEdit,
+    /// Rapier3D per-chunk trimesh collision sync and raycast benchmark (Phase 4).
+    PhysicsSync,
     /// Deliberate non-zero exit used by harness tests to prove crash preservation.
     SelfCrash,
     /// Deliberate sleep exceeding harness timeout to prove timeout enforcement.
@@ -42,6 +45,7 @@ impl BenchCase {
             "null" => Ok(Self::Null),
             "cave_baseline" => Ok(Self::CaveBaseline),
             "chunk_edit" => Ok(Self::ChunkEdit),
+            "physics_sync" => Ok(Self::PhysicsSync),
             "self_crash" => Ok(Self::SelfCrash),
             "self_timeout" => Ok(Self::SelfTimeout),
             _ => Err(format!("unknown benchmark case: {raw}")),
@@ -53,6 +57,7 @@ impl BenchCase {
             Self::Null => "null",
             Self::CaveBaseline => "cave_baseline",
             Self::ChunkEdit => "chunk_edit",
+            Self::PhysicsSync => "physics_sync",
             Self::SelfCrash => "self_crash",
             Self::SelfTimeout => "self_timeout",
         }
@@ -306,6 +311,48 @@ fn run_case(cfg: &Config) -> Result<BenchMetrics, String> {
                 device_name: String::from("cpu-chunk-grid"),
             })
         }
+        BenchCase::PhysicsSync => {
+            let mut world = chunk::ChunkWorld::new(CAVE_SEED, 8.0, [4, 4, 4])?;
+            let mut physics = physics::PhysicsWorld::new();
+            let init_sync = physics.sync_from_world(&world)?;
+
+            let edit = chunk::EditSphere::new([12.0, 12.0, 12.0], 1.5, 1.0)?;
+            world.apply_edit(edit)?;
+            let mesh_stats = world.process_dirty_queue()?;
+            let edit_sync = physics.sync_from_world(&world)?;
+
+            let ray_hit = physics
+                .cast_ray([12.0, 30.0, 12.0], [0.0, -1.0, 0.0], 60.0)
+                .ok_or_else(|| String::from("physics_sync verification ray missed"))?;
+
+            if cfg.show_stats {
+                let mut stderr = io::stderr().lock();
+                write_line(
+                    &mut stderr,
+                    &format!(
+                        "physics_sync: init_colliders={} init_ms={:.3} mesh_edit_ms={:.3} sync_rebuilt={} sync_ms={:.3} ray_y={:.3}",
+                        init_sync.colliders_total,
+                        init_sync.sync_ms,
+                        mesh_stats.latency_ms,
+                        edit_sync.colliders_rebuilt,
+                        edit_sync.sync_ms,
+                        ray_hit.0[1]
+                    ),
+                );
+            }
+            Ok(BenchMetrics {
+                case: BenchCase::PhysicsSync,
+                wall_ms: edit_sync.sync_ms,
+                gpu_ms_avg: 0.0,
+                rss_kb: read_rss_kb(),
+                frames: edit_sync.colliders_rebuilt,
+                vertices: mesh_stats.vertices_rebuilt,
+                triangles: mesh_stats.triangles_rebuilt,
+                validation_errors: 0,
+                validation_warnings: 0,
+                device_name: String::from("rapier3d-trimesh"),
+            })
+        }
         BenchCase::SelfCrash => Err(String::from("deliberate self_crash exit")),
         BenchCase::SelfTimeout => {
             thread::sleep(Duration::from_secs(30));
@@ -327,6 +374,7 @@ fn main() -> ExitCode {
                 "null",
                 "cave_baseline",
                 "chunk_edit",
+                "physics_sync",
                 "self_crash",
                 "self_timeout",
             ] {

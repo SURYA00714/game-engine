@@ -385,6 +385,11 @@ impl ChunkWorld {
         })
     }
 
+    /// Iterates over all resident chunks in deterministic coordinate order.
+    pub fn iter_chunks(&self) -> impl Iterator<Item = &Chunk> {
+        self.chunks.values()
+    }
+
     /// Returns the committed version counter for `coord`, if resident.
     #[cfg(test)]
     pub fn chunk_version(&self, coord: ChunkCoord) -> Option<u64> {
