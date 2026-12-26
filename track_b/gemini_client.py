@@ -18,7 +18,7 @@ from typing import Any
 
 import validator as tv
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3-flash-preview"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
@@ -35,24 +35,31 @@ def _to_gemini_schema(node: dict[str, Any]) -> dict[str, Any]:
         else:
             out["type"] = t.upper()
     if "enum" in node:
-        out["enum"] = list(node["enum"])
+        out["enum"] = [str(x) for x in node["enum"]]
     elif "const" in node:
-        out["enum"] = [node["const"]]
-        out.setdefault("type", "INTEGER" if isinstance(node["const"], int) else "STRING")
+        c = node["const"]
+        if isinstance(c, bool):
+            out["type"] = "BOOLEAN"
+        elif isinstance(c, int):
+            out["type"] = "INTEGER"
+            out["minimum"] = c
+            out["maximum"] = c
+        elif isinstance(c, float):
+            out["type"] = "NUMBER"
+            out["minimum"] = c
+            out["maximum"] = c
+        else:
+            out["type"] = "STRING"
+            out["enum"] = [str(c)]
     if "properties" in node and isinstance(node["properties"], dict):
         out["properties"] = {k: _to_gemini_schema(v) for k, v in node["properties"].items()}
     if "required" in node:
         out["required"] = list(node["required"])
     if "items" in node and isinstance(node["items"], dict):
         out["items"] = _to_gemini_schema(node["items"])
-    if "minimum" in node:
-        out["minimum"] = node["minimum"]
-    if "maximum" in node:
-        out["maximum"] = node["maximum"]
-    if "minItems" in node:
-        out["minItems"] = node["minItems"]
-    if "maxItems" in node:
-        out["maxItems"] = node["maxItems"]
+    # Note: Numeric/array bounds (minimum/maximum/minItems/maxItems) and regex patterns
+    # are intentionally enforced locally by `track_b/validator.py` so Gemini's server-side
+    # constrained-decoding grammar stays compact and fast.
     return out
 
 
@@ -116,8 +123,13 @@ def generate_validated(
     prompt: str,
     model: str = DEFAULT_MODEL,
     timeout_s: float = 30.0,
+    max_retries: int = 2,
 ) -> dict[str, Any]:
-    """Calls Gemini API using `GEMINI_API_KEY` from env or `.env` and returns validated JSON."""
+    """Calls Gemini API using `GEMINI_API_KEY` from env or `.env` and returns validated JSON.
+
+    On a local `ValidationError`, feeds the exact structured violation back to Gemini
+    up to `max_retries` times so bounded numeric/cross-field errors self-correct.
+    """
     api_key = _load_env_key("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError(
@@ -127,27 +139,48 @@ def generate_validated(
     if not model.replace("-", "").replace(".", "").isalnum():
         raise ValueError(f"invalid model identifier: {model!r}")
 
-    body = json.dumps(build_request_body(schema_name, prompt)).encode("utf-8")
     url = f"{API_BASE}/{model}:generateContent"
-    req = urllib.request.Request(
-        url=url,
-        data=body,
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": api_key,
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            raw_json = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        # Never echo request headers or API key.
-        raise RuntimeError(f"Gemini API HTTP error: {exc.code}") from None
-    except urllib.error.URLError as exc:
-        raise RuntimeError(f"Gemini API network error: {exc.reason}") from None
+    current_prompt = prompt
+    last_error: Exception | None = None
 
-    return extract_and_validate(schema_name, raw_json)
+    for _attempt in range(max_retries + 1):
+        body = json.dumps(build_request_body(schema_name, current_prompt)).encode("utf-8")
+        req = urllib.request.Request(
+            url=url,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                raw_json = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            # Never echo request headers or API key; only surface safe API status message.
+            detail = ""
+            try:
+                err_body = json.loads(exc.read().decode("utf-8"))
+                detail = str(err_body.get("error", {}).get("message", ""))[:180]
+            except Exception:
+                detail = ""
+            raise RuntimeError(f"Gemini API HTTP {exc.code}: {detail}") from None
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"Gemini API network error: {exc.reason}") from None
+
+        try:
+            return extract_and_validate(schema_name, raw_json)
+        except tv.ValidationError as exc:
+            last_error = exc
+            current_prompt = (
+                f"{prompt}\n\n"
+                f"Previous output was rejected by validator with: {exc}. "
+                "Fix ONLY that violation and keep all values within schema bounds."
+            )
+
+    assert last_error is not None
+    raise last_error
 
 
 def log_validated_pair(log_path: Path, schema_name: str, prompt: str, validated: dict[str, Any]) -> None:

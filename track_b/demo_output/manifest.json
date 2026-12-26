@@ -1,0 +1,12 @@
+{
+  "data_file": "goblin_room.data.json",
+  "entity_count": 1,
+  "level_id": "goblin_room",
+  "node_count": 114,
+  "scene_file": "goblin_room.tscn",
+  "scene_sha256": "677f76071eb244f934953cf41389c35e303b9c00fc76a4d893b8d0330e85e00a",
+  "schema_version": 1,
+  "script_refs_emitted": 0,
+  "shadow_caster_count": 0,
+  "solid_tile_count": 36
+}
