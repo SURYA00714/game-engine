@@ -69,4 +69,5 @@ python3 benchmarks/run_benchmark.py --cases cave_baseline --repeats 3 --profile 
 - [x] **Step 1:** Strict bounded v1 JSON Schemas (`create_entity`, `define_behavior`, `place_level_layout`, `define_dialogue`), pure-stdlib validator with cross-field checks, and reference fixtures (`track_b/`)
 - [x] **Step 2:** Deterministic compiler (`track_b/compiler.py`: validated JSON → Godot 4 `format=3` `.tscn` + static data, zero generated code)
 - [x] **Step 3:** Headless verification script & test suite (`track_b/godot_verify.gd`, `track_b/test_compiler.py`) — *auto-runs `godot4 --headless` once Godot 4.x is installed*
-- [ ] **Step 4:** Wire in an AI API (manual/low-volume, grammar-constrained JSON output)
+- [x] **Step 4:** Gemini API constrained-JSON client (`track_b/gemini_client.py`, env-only `GEMINI_API_KEY`) + Godot 4 tracker (`track_b/check_godot.py`)
+- [ ] **Step 5:** Live end-to-end demo (requires `GEMINI_API_KEY` in env + Godot 4.x binary)
