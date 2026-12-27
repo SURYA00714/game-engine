@@ -160,6 +160,50 @@ def _extract_gdscript(raw_text: str) -> str:
     return text + "\n"
 
 
+def _run_scene_runtime_check(scene_file: str) -> tuple[bool, str]:
+    """Actually runs the generated scene headless for 10 frames to catch runtime errors
+    (such as `!is_inside_tree()`, invalid surface index, null derefs, etc.)."""
+    godot = check_godot.find_godot4()
+    if godot is None:
+        return False, "Godot 4.x not found"
+    proc = subprocess.run(
+        [
+            str(godot),
+            "--headless",
+            "--path",
+            str(OUT_DIR),
+            "--quit-after",
+            "10",
+            f"res://{scene_file}",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=25,
+        check=False,
+        shell=False,
+    )
+    combined: str = (proc.stdout + "\n" + proc.stderr).strip()
+    bad_markers: tuple[str, ...] = (
+        "SCRIPT ERROR",
+        "Parse Error",
+        "ERROR:",
+        "!is_inside_tree()",
+        "out of bounds",
+    )
+    lines: list[str] = [ln for ln in combined.splitlines() if any(m in ln for m in bad_markers)]
+    has_err: bool = proc.returncode != 0 or bool(lines)
+    # Deduplicate spammy identical lines so Gemini gets a clean, compact error report.
+    unique: list[str] = []
+    seen: set[str] = set()
+    for ln in lines:
+        if ln not in seen:
+            seen.add(ln)
+            unique.append(ln)
+        if len(unique) >= 12:
+            break
+    return not has_err, "\n".join(unique)[:900]
+
+
 def _check_gdscript_headless(script_rel: str) -> tuple[bool, str]:
     godot = check_godot.find_godot4()
     if godot is None:
@@ -246,15 +290,20 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
         "- Follow godot-gdscript-patterns: NO ':=' type inference anywhere; declare every variable, "
         "constant, parameter, and return type explicitly.\n"
         "- Use TAB indentation only (never mix spaces and tabs).\n"
-        "- Use Godot 4.7 APIs only (MeshInstance3D, ImmediateMesh, ArrayMesh, SurfaceTool, StandardMaterial3D, etc.).\n"
+        "- Use typed array literals like `var items: Array[MeshInstance3D] = []` (never `= Array()`).\n"
+        "- NEVER call `global_position`, `global_transform`, or `look_at()` BEFORE `add_child()` — "
+        "use local `position` / `transform.origin` before adding to the tree, or call `look_at()` AFTER `add_child()`.\n"
+        "- `BoxMesh` has ONLY 1 surface (surface 0), NOT 6 surfaces. For multi-colored cubes (like a Rubik's cube), "
+        "create 6 small child sticker `MeshInstance3D` meshes per cubelet.\n"
+        "- Do NOT spawn a duplicate Camera3D or DirectionalLight3D at root because the preview scene already provides them.\n"
         "- Never use OS.execute, HTTPRequest, or destructive file APIs.\n"
-        "- Build visible 3D geometry inside _ready() so the scene looks great immediately.\n"
         "- Output ONLY raw GDScript code (no markdown explanation, no JSON).\n\n"
         f"Task: {prompt}"
     )
     current_prompt: str = base_instruction
     last_err: str = ""
     final_code: str = ""
+    scene_file: str = ""
 
     for attempt in range(max_debug_rounds):
         payload: dict[str, Any] = {
@@ -284,19 +333,32 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
         script_path.write_text(final_code, encoding="utf-8")
         ok, diag = _check_gdscript_headless(script_rel)
         trace.append({"step": "tool:godot_check_only", "attempt": attempt, "passed": ok})
-        if ok:
+        if not ok:
+            last_err = diag
+            trace.append({"step": "debug:godot_syntax_error", "attempt": attempt, "error": diag[:240]})
+            current_prompt = (
+                f"{base_instruction}\n\n"
+                f"Previous script failed Godot 4.7 --check-only with:\n{diag}\n"
+                f"Fix EVERY error in this script and return the complete corrected file:\n{final_code}"
+            )
+            continue
+
+        scene_file = _write_script_preview_scene(slug, script_rel)
+        rt_ok, rt_diag = _run_scene_runtime_check(scene_file)
+        trace.append({"step": "tool:godot_runtime_10frames", "attempt": attempt, "passed": rt_ok})
+        if rt_ok:
             break
-        last_err = diag
-        trace.append({"step": "debug:godot_error", "attempt": attempt, "error": diag[:240]})
+        last_err = rt_diag
+        trace.append({"step": "debug:godot_runtime_error", "attempt": attempt, "error": rt_diag[:240]})
         current_prompt = (
             f"{base_instruction}\n\n"
-            f"Previous script failed Godot 4.7 --check-only with:\n{diag}\n"
-            f"Fix EVERY error in this script and return the complete corrected file:\n{final_code}"
+            f"Previous script passed syntax check but FAILED when ACTUALLY RUN in Godot 4.7 for 10 frames:\n{rt_diag}\n"
+            f"Fix EVERY runtime error (especially `!is_inside_tree()`, `BoxMesh` single surface, and null checks) "
+            f"and return the complete corrected file:\n{final_code}"
         )
     else:
         raise RuntimeError(f"GDScript failed verification after {max_debug_rounds} attempts: {last_err}")
 
-    scene_file: str = _write_script_preview_scene(slug, script_rel)
     verify: dict[str, Any] = _tool_verify_scene(scene_file)
     trace.append({"step": "tool:verify_scene", "scene": scene_file, "passed": verify.get("passed")})
     if not verify.get("passed", False):
