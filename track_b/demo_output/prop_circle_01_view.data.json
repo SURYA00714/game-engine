@@ -1,0 +1,55 @@
+{
+  "behaviors": {
+    "showcase_idle": {
+      "behavior_id": "showcase_idle",
+      "initial_state": "idle",
+      "schema_version": 1,
+      "states": [
+        {
+          "action": "idle",
+          "max_duration_s": 10.0,
+          "state_id": "idle"
+        }
+      ],
+      "transitions": []
+    }
+  },
+  "dialogues": {
+    "showcase_info": {
+      "dialogue_id": "showcase_info",
+      "entry_line_id": "info",
+      "lines": [
+        {
+          "choices": [],
+          "line_id": "info",
+          "speaker": "Inspector",
+          "text": "Previewing AI-generated object: 3D Circle Pillar."
+        }
+      ],
+      "schema_version": 1
+    }
+  },
+  "entities": {
+    "prop_circle_01": {
+      "base_mesh": "rock_pillar",
+      "behavior_ref": null,
+      "entity_id": "prop_circle_01",
+      "entity_type": "prop",
+      "name": "3D Circle Pillar",
+      "optimization": {
+        "collision_mode": "capsule",
+        "lod_tier": "lod1_standard",
+        "max_draw_distance_m": 50.0,
+        "shadow_caster": true
+      },
+      "schema_version": 1,
+      "stats": {
+        "max_health": 100,
+        "move_speed": 0.0,
+        "radius": 1.0
+      }
+    }
+  },
+  "level_id": "prop_circle_01_view",
+  "schema_version": 1
+}

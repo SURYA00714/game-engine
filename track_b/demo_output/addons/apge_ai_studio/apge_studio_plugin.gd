@@ -13,6 +13,7 @@ var _verify_btn: Button
 var _thread: Thread
 
 const MODES: Array[String] = [
+	"auto",
 	"full_scene",
 	"create_entity",
 	"define_behavior",
@@ -136,6 +137,7 @@ func _on_generation_done(code: int, raw_text: String) -> void:
 	_status_lbl.text = str(res.get("summary", "PASS"))
 	_output_edit.text = JSON.stringify({
 		"metrics": res.get("metrics", {}),
+		"trace": res.get("trace", []),
 		"output": res.get("output", {}),
 	}, "  ")
 

@@ -1,123 +1,322 @@
 {
-  "behaviors": {
-    "triangle_guardian": {
-      "behavior_id": "triangle_guardian",
-      "initial_state": "guard_idle",
-      "schema_version": 1,
-      "states": [
-        {
-          "action": "idle",
-          "max_duration_s": 30.0,
-          "state_id": "guard_idle"
-        },
-        {
-          "action": "patrol",
-          "max_duration_s": 60.0,
-          "state_id": "guard_patrol"
-        },
-        {
-          "action": "chase",
-          "max_duration_s": 45.0,
-          "state_id": "guard_chase"
-        },
-        {
-          "action": "attack",
-          "max_duration_s": 10.0,
-          "state_id": "guard_attack"
-        },
-        {
-          "action": "dead",
-          "max_duration_s": 1.0,
-          "state_id": "guard_dead"
-        }
-      ],
-      "transitions": [
-        {
-          "from_state": "guard_idle",
-          "threshold": 30.0,
-          "to_state": "guard_patrol",
-          "trigger": "timer_elapsed"
-        },
-        {
-          "from_state": "guard_patrol",
-          "threshold": 5.0,
-          "to_state": "guard_chase",
-          "trigger": "player_in_range"
-        },
-        {
-          "from_state": "guard_chase",
-          "threshold": 1.5,
-          "to_state": "guard_attack",
-          "trigger": "player_in_range"
-        },
-        {
-          "from_state": "guard_chase",
-          "threshold": 8.0,
-          "to_state": "guard_patrol",
-          "trigger": "player_out_of_range"
-        },
-        {
-          "from_state": "guard_attack",
-          "threshold": 2.0,
-          "to_state": "guard_chase",
-          "trigger": "player_out_of_range"
-        },
-        {
-          "from_state": "guard_attack",
-          "threshold": 0.0,
-          "to_state": "guard_dead",
-          "trigger": "health_zero"
-        }
-      ]
-    }
+  "metrics": {
+	"ai_scripts_emitted": 0.0,
+	"collision_errors": 0.0,
+	"entities": 1.0,
+	"godot_passed": true,
+	"latency_ms": 26990.1,
+	"node_count": 117.0,
+	"null_refs": 0.0,
+	"shadow_casters": 1.0,
+	"solid_tiles": 36.0
   },
-  "dialogues": {
-    "triangle_briefing_01": {
-      "dialogue_id": "triangle_briefing_01",
-      "entry_line_id": "line_1",
-      "lines": [
-        {
-          "choices": [
-            {
-              "label": "Understood, let's proceed.",
-              "next_line_id": "line_2"
-            }
-          ],
-          "line_id": "line_1",
-          "speaker": "Instructor",
-          "text": "Be careful, creating a 2D triangle requires precise coordinate placement."
-        },
-        {
-          "choices": [],
-          "line_id": "line_2",
-          "speaker": "Instructor",
-          "text": "Good. Connect the three vertices and your shape will render instantly."
-        }
-      ],
-      "schema_version": 1
-    }
-  },
-  "entities": {
-    "enemy_triangle_guardian": {
-      "base_mesh": "rock_pillar",
-      "behavior_ref": "triangle_guardian",
-      "entity_id": "enemy_triangle_guardian",
-      "entity_type": "enemy",
-      "name": "Triangle Guardian",
-      "optimization": {
-        "collision_mode": "box",
-        "lod_tier": "lod1_standard",
-        "max_draw_distance_m": 120.0,
-        "shadow_caster": true
-      },
-      "schema_version": 1,
-      "stats": {
-        "max_health": 150,
-        "move_speed": 4.5,
-        "radius": 1.0
-      }
-    }
-  },
-  "level_id": "triangle_room_01",
-  "schema_version": 1
+  "output": {
+	"behavior": {
+	  "behavior_id": "triangle_3d_fsm",
+	  "initial_state": "state_idle",
+	  "schema_version": 1.0,
+	  "states": [
+		{
+		  "action": "idle",
+		  "max_duration_s": 10.0,
+		  "state_id": "state_idle"
+		},
+		{
+		  "action": "patrol",
+		  "max_duration_s": 60.0,
+		  "state_id": "state_patrol"
+		},
+		{
+		  "action": "chase",
+		  "max_duration_s": 30.0,
+		  "state_id": "state_chase"
+		}
+	  ],
+	  "transitions": [
+		{
+		  "from_state": "state_idle",
+		  "threshold": 10.0,
+		  "to_state": "state_patrol",
+		  "trigger": "timer_elapsed"
+		},
+		{
+		  "from_state": "state_patrol",
+		  "threshold": 5.0,
+		  "to_state": "state_chase",
+		  "trigger": "player_in_range"
+		},
+		{
+		  "from_state": "state_chase",
+		  "threshold": 15.0,
+		  "to_state": "state_patrol",
+		  "trigger": "player_out_of_range"
+		}
+	  ]
+	},
+	"dialogue": {
+	  "dialogue_id": "tetrahedron_briefing",
+	  "entry_line_id": "line_1",
+	  "lines": [
+		{
+		  "choices": [
+			{
+			  "label": "Understood",
+			  "next_line_id": "line_2"
+			}
+		  ],
+		  "line_id": "line_1",
+		  "speaker": "Commander",
+		  "text": "Listen up! You're about to construct a 3D triangle, also known as a tetrahedron. Watch the vertices carefully."
+		},
+		{
+		  "choices": [
+			{
+			  "label": "Start building",
+			  "next_line_id": null
+			}
+		  ],
+		  "line_id": "line_2",
+		  "speaker": "Commander",
+		  "text": "One wrong move and the structural integrity will collapse. Proceed with caution."
+		}
+	  ],
+	  "schema_version": 1.0
+	},
+	"entity": {
+	  "base_mesh": "rock_pillar",
+	  "behavior_ref": "triangle_3d_fsm",
+	  "entity_id": "enemy_3d_triangle_01",
+	  "entity_type": "enemy",
+	  "name": "3D Triangle Enemy",
+	  "optimization": {
+		"collision_mode": "capsule",
+		"lod_tier": "lod1_standard",
+		"max_draw_distance_m": 120.0,
+		"shadow_caster": true
+	  },
+	  "schema_version": 1.0,
+	  "stats": {
+		"max_health": 100.0,
+		"move_speed": 4.5,
+		"radius": 1.0
+	  }
+	},
+	"godot_verify": {
+	  "collision_errors": 0.0,
+	  "exit_code": 0.0,
+	  "node_count": 117.0,
+	  "null_refs": 0.0,
+	  "passed": true,
+	  "scene_loads": true
+	},
+	"level": {
+	  "grid_height": 6.0,
+	  "grid_width": 6.0,
+	  "level_id": "triangle_room_01",
+	  "placements": [
+		{
+		  "entity_ref": "enemy_3d_triangle_01",
+		  "x": 3.0,
+		  "y": 2.0,
+		  "yaw_deg": 0.0
+		}
+	  ],
+	  "schema_version": 1.0,
+	  "tile_size_m": 2.0,
+	  "tiles": [
+		{
+		  "tile_type": "rock_wall",
+		  "x": 0.0,
+		  "y": 0.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 1.0,
+		  "y": 0.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 2.0,
+		  "y": 0.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 3.0,
+		  "y": 0.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 4.0,
+		  "y": 0.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 5.0,
+		  "y": 0.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 0.0,
+		  "y": 1.0
+		},
+		{
+		  "tile_type": "spawn",
+		  "x": 1.0,
+		  "y": 1.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 2.0,
+		  "y": 1.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 3.0,
+		  "y": 1.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 4.0,
+		  "y": 1.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 5.0,
+		  "y": 1.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 0.0,
+		  "y": 2.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 1.0,
+		  "y": 2.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 2.0,
+		  "y": 2.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 3.0,
+		  "y": 2.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 4.0,
+		  "y": 2.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 5.0,
+		  "y": 2.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 0.0,
+		  "y": 3.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 1.0,
+		  "y": 3.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 2.0,
+		  "y": 3.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 3.0,
+		  "y": 3.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 4.0,
+		  "y": 3.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 5.0,
+		  "y": 3.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 0.0,
+		  "y": 4.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 1.0,
+		  "y": 4.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 2.0,
+		  "y": 4.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 3.0,
+		  "y": 4.0
+		},
+		{
+		  "tile_type": "exit",
+		  "x": 4.0,
+		  "y": 4.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 5.0,
+		  "y": 4.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 0.0,
+		  "y": 5.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 1.0,
+		  "y": 5.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 2.0,
+		  "y": 5.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 3.0,
+		  "y": 5.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 4.0,
+		  "y": 5.0
+		},
+		{
+		  "tile_type": "rock_wall",
+		  "x": 5.0,
+		  "y": 5.0
+		}
+	  ]
+	},
+	"manifest": {
+	  "data_file": "triangle_room_01.data.json",
+	  "entity_count": 1.0,
+	  "level_id": "triangle_room_01",
+	  "node_count": 117.0,
+	  "scene_file": "triangle_room_01.tscn",
+	  "scene_sha256": "c78284753571281d964b1e2441c9dd6c6ee7e9f2f220cebf40b935cb5c17cafe",
+	  "schema_version": 1.0,
+	  "script_refs_emitted": 0.0,
+	  "shadow_caster_count": 1.0,
+	  "solid_tile_count": 36.0
+	}
+  }
 }

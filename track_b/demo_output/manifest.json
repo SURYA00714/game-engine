@@ -1,12 +1,12 @@
 {
-  "data_file": "triangle_room_01.data.json",
+  "data_file": "prop_circle_01_view.data.json",
   "entity_count": 1,
-  "level_id": "triangle_room_01",
-  "node_count": 117,
-  "scene_file": "triangle_room_01.tscn",
-  "scene_sha256": "7bf3bf22a862947450ea5f54b1ea22c3a94e68199c6dc47bcc974ec70622237a",
+  "level_id": "prop_circle_01_view",
+  "node_count": 57,
+  "scene_file": "prop_circle_01_view.tscn",
+  "scene_sha256": "22775de430db9864319f724bb7ae95a627f4105818193a9d409a5e724ee14f35",
   "schema_version": 1,
   "script_refs_emitted": 0,
   "shadow_caster_count": 1,
-  "solid_tile_count": 36
+  "solid_tile_count": 16
 }

@@ -1,116 +1,116 @@
 {
   "behaviors": {
-    "square_patrol_bot": {
-      "behavior_id": "square_patrol_bot",
-      "initial_state": "idle_start",
-      "schema_version": 1,
-      "states": [
-        {
-          "action": "idle",
-          "max_duration_s": 5.0,
-          "state_id": "idle_start"
-        },
-        {
-          "action": "patrol",
-          "max_duration_s": 60.0,
-          "state_id": "patrol_square"
-        },
-        {
-          "action": "attack",
-          "max_duration_s": 30.0,
-          "state_id": "combat_mode"
-        },
-        {
-          "action": "flee",
-          "max_duration_s": 15.0,
-          "state_id": "retreat"
-        }
-      ],
-      "transitions": [
-        {
-          "from_state": "idle_start",
-          "threshold": 5.0,
-          "to_state": "patrol_square",
-          "trigger": "timer_elapsed"
-        },
-        {
-          "from_state": "patrol_square",
-          "threshold": 10.0,
-          "to_state": "combat_mode",
-          "trigger": "player_in_range"
-        },
-        {
-          "from_state": "combat_mode",
-          "threshold": 20.0,
-          "to_state": "retreat",
-          "trigger": "health_below"
-        },
-        {
-          "from_state": "retreat",
-          "threshold": 15.0,
-          "to_state": "idle_start",
-          "trigger": "timer_elapsed"
-        },
-        {
-          "from_state": "combat_mode",
-          "threshold": 25.0,
-          "to_state": "patrol_square",
-          "trigger": "player_out_of_range"
-        }
-      ]
-    }
+	"square_patrol_bot": {
+	  "behavior_id": "square_patrol_bot",
+	  "initial_state": "idle_start",
+	  "schema_version": 1,
+	  "states": [
+		{
+		  "action": "idle",
+		  "max_duration_s": 5.0,
+		  "state_id": "idle_start"
+		},
+		{
+		  "action": "patrol",
+		  "max_duration_s": 60.0,
+		  "state_id": "patrol_square"
+		},
+		{
+		  "action": "attack",
+		  "max_duration_s": 30.0,
+		  "state_id": "combat_mode"
+		},
+		{
+		  "action": "flee",
+		  "max_duration_s": 15.0,
+		  "state_id": "retreat"
+		}
+	  ],
+	  "transitions": [
+		{
+		  "from_state": "idle_start",
+		  "threshold": 5.0,
+		  "to_state": "patrol_square",
+		  "trigger": "timer_elapsed"
+		},
+		{
+		  "from_state": "patrol_square",
+		  "threshold": 10.0,
+		  "to_state": "combat_mode",
+		  "trigger": "player_in_range"
+		},
+		{
+		  "from_state": "combat_mode",
+		  "threshold": 20.0,
+		  "to_state": "retreat",
+		  "trigger": "health_below"
+		},
+		{
+		  "from_state": "retreat",
+		  "threshold": 15.0,
+		  "to_state": "idle_start",
+		  "trigger": "timer_elapsed"
+		},
+		{
+		  "from_state": "combat_mode",
+		  "threshold": 25.0,
+		  "to_state": "patrol_square",
+		  "trigger": "player_out_of_range"
+		}
+	  ]
+	}
   },
   "dialogues": {
-    "cube_creation_briefing": {
-      "dialogue_id": "cube_creation_briefing",
-      "entry_line_id": "line_001",
-      "lines": [
-        {
-          "choices": [
-            {
-              "label": "Proceed",
-              "next_line_id": "line_002"
-            }
-          ],
-          "line_id": "line_001",
-          "speaker": "System",
-          "text": "Warning: Initializing 3D square construction. Ensure the spatial coordinates are stable."
-        },
-        {
-          "choices": [
-            {
-              "label": "End",
-              "next_line_id": null
-            }
-          ],
-          "line_id": "line_002",
-          "speaker": "System",
-          "text": "Construction complete. The cube is now manifest in the workspace."
-        }
-      ],
-      "schema_version": 1
-    }
+	"cube_creation_briefing": {
+	  "dialogue_id": "cube_creation_briefing",
+	  "entry_line_id": "line_001",
+	  "lines": [
+		{
+		  "choices": [
+			{
+			  "label": "Proceed",
+			  "next_line_id": "line_002"
+			}
+		  ],
+		  "line_id": "line_001",
+		  "speaker": "System",
+		  "text": "Warning: Initializing 3D square construction. Ensure the spatial coordinates are stable."
+		},
+		{
+		  "choices": [
+			{
+			  "label": "End",
+			  "next_line_id": null
+			}
+		  ],
+		  "line_id": "line_002",
+		  "speaker": "System",
+		  "text": "Construction complete. The cube is now manifest in the workspace."
+		}
+	  ],
+	  "schema_version": 1
+	}
   },
   "entities": {
-    "bot_001": {
-      "base_mesh": "box",
-      "behavior_ref": "square_patrol_bot",
-      "entity_id": "bot_001",
-      "entity_type": "enemy",
-      "name": "Square Patrol Bot",
-      "optimization": {
-        "collision_mode": "box",
-        "lod_tier": "lod1_standard",
-        "max_draw_distance_m": 120.0,
-        "shadow_caster": true
-      },
-      "schema_version": 1,
-      "stats": {
-        "max_health": 100,
-        "move_speed": 2.5,
-        "radius": 1.0
-      }
-    }
+	"bot_001": {
+	  "base_mesh": "box",
+	  "behavior_ref": "square_patrol_bot",
+	  "entity_id": "bot_001",
+	  "entity_type": "enemy",
+	  "name": "Square Patrol Bot",
+	  "optimization": {
+		"collision_mode": "box",
+		"lod_tier": "lod1_standard",
+		"max_draw_distance_m": 120.0,
+		"shadow_caster": true
+	  },
+	  "schema_version": 1,
+	  "stats": {
+		"max_health": 100,
+		"move_speed": 2.5,
+		"radius": 1.0
+	  }
+	}
   },
   "level_id": "square_room_01",
   "schema_version": 1
