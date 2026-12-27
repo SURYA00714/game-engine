@@ -19,6 +19,10 @@ var _spawn_pos: Vector3 = Vector3(2.0, 0.9, 2.0)
 var _exit_pos: Vector3 = Vector3(8.0, 0.0, 8.0)
 var _has_exit: bool = false
 var _won: bool = false
+var _min_x: float = -0.4
+var _max_x: float = 10.4
+var _min_z: float = 1.4
+var _max_z: float = 10.4
 
 func _ready() -> void:
 	var data_path := "res://%s.data.json" % name
@@ -67,11 +71,24 @@ func _decorate_tiles() -> void:
 	var tiles := get_node_or_null("Tiles")
 	if tiles == null:
 		return
+	var first_floor := true
 	var idx := 0
 	for t in tiles.get_children():
 		if not (t is Node3D):
 			continue
 		var t3 := t as Node3D
+		if not t.name.ends_with("_rock_wall"):
+			if first_floor:
+				_min_x = t3.position.x
+				_max_x = t3.position.x
+				_min_z = t3.position.z
+				_max_z = t3.position.z
+				first_floor = false
+			else:
+				_min_x = minf(_min_x, t3.position.x)
+				_max_x = maxf(_max_x, t3.position.x)
+				_min_z = minf(_min_z, t3.position.z)
+				_max_z = maxf(_max_z, t3.position.z)
 		if t.name.ends_with("_spawn"):
 			_spawn_pos = t3.global_position + Vector3(0.0, 1.1, 0.0)
 			_add_label3d(t3, "SPAWN", Vector3(0, 0.65, 0), Color(0.35, 1.0, 0.65))
@@ -272,11 +289,12 @@ func _physics_process(delta: float) -> void:
 			inp.x += 1.0
 		if inp.length_squared() > 0.0:
 			inp = inp.normalized()
-		_player.velocity = Vector3(inp.x * 5.5, 0.0, inp.z * 5.5)
+		_player.velocity = Vector3(inp.x * 6.5, 0.0, inp.z * 6.5)
 		_player.move_and_slide()
-		# Keep player within room bounds visually so they cannot walk off into the void.
-		_player.position.x = clampf(_player.position.x, -0.5, 10.5)
-		_player.position.z = clampf(_player.position.z, 0.5, 10.5)
+		# Keep player within room bounds so they cannot walk off into the void.
+		_player.position.y = _spawn_pos.y
+		_player.position.x = clampf(_player.position.x, _min_x - 0.5, _max_x + 0.5)
+		_player.position.z = clampf(_player.position.z, _min_z - 0.5, _max_z + 0.5)
 
 		if _has_exit:
 			var dx := _player.position.x - _exit_pos.x
