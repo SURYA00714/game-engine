@@ -122,8 +122,9 @@ def main() -> int:
         res = execute_generation(args.mode, args.prompt)
         print(json.dumps(res))
         return 0
-    except (ValueError, RuntimeError, tv.ValidationError) as exc:
-        print(json.dumps({"ok": False, "error": str(exc)}))
+    except Exception as exc:
+        # Guarantee strict single-line JSON on stdout even on unexpected failures.
+        print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}))
         return 1
 
 

@@ -10,6 +10,7 @@ var _status_lbl: Label
 var _output_edit: TextEdit
 var _gen_btn: Button
 var _verify_btn: Button
+var _thread: Thread
 
 const MODES: Array[String] = [
 	"full_scene",
@@ -74,44 +75,64 @@ func _enter_tree() -> void:
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, _dock)
 
 func _exit_tree() -> void:
+	if _thread != null:
+		_thread.wait_to_finish()
+		_thread = null
 	if _dock != null:
 		remove_control_from_docks(_dock)
 		_dock.free()
 		_dock = null
 
 func _on_generate_pressed() -> void:
+	if _thread != null and _thread.is_alive():
+		_status_lbl.text = "Generation already running..."
+		return
+	if _thread != null:
+		_thread.wait_to_finish()
+		_thread = null
 	var prompt := _prompt_edit.text.strip_edges()
 	if prompt.is_empty():
 		_status_lbl.text = "Enter a prompt first."
 		return
 	var mode := MODES[_mode_opt.selected]
 	var cli_path := ProjectSettings.globalize_path("res://../studio_cli.py")
-	_status_lbl.text = "Calling Gemini & compiling..."
+	_status_lbl.text = "Calling Gemini (background)..."
 	_gen_btn.disabled = true
 
+	_thread = Thread.new()
+	_thread.start(_run_cli_worker.bind(cli_path, mode, prompt))
+
+func _run_cli_worker(cli_path: String, mode: String, prompt: String) -> void:
 	var out: Array = []
 	var code := OS.execute("python3", [cli_path, "--mode", mode, "--prompt", prompt], out, true)
-	_gen_btn.disabled = false
-
 	var raw_text := ""
 	if not out.is_empty():
 		raw_text = str(out[0]).strip_edges()
+	call_deferred("_on_generation_done", code, raw_text)
+
+func _on_generation_done(code: int, raw_text: String) -> void:
+	if _thread != null:
+		_thread.wait_to_finish()
+		_thread = null
+	_gen_btn.disabled = false
+
 	var last_line := raw_text
 	if raw_text.contains("\n"):
 		var lines := raw_text.split("\n", false)
 		if not lines.is_empty():
 			last_line = lines[lines.size() - 1].strip_edges()
 
-	var parsed: Variant = JSON.parse_string(last_line)
-	if code != 0 or typeof(parsed) != TYPE_DICTIONARY or not bool(parsed.get("ok", false)):
+	var parser := JSON.new()
+	var err := parser.parse(last_line)
+	if code != 0 or err != OK or typeof(parser.data) != TYPE_DICTIONARY or not bool(parser.data.get("ok", false)):
 		var err_msg := raw_text
-		if typeof(parsed) == TYPE_DICTIONARY and parsed.has("error"):
-			err_msg = str(parsed["error"])
-		_status_lbl.text = "FAIL: " + err_msg.left(120)
+		if err == OK and typeof(parser.data) == TYPE_DICTIONARY and parser.data.has("error"):
+			err_msg = str(parser.data["error"])
+		_status_lbl.text = "FAIL: " + err_msg.left(140)
 		_output_edit.text = raw_text
 		return
 
-	var res: Dictionary = parsed
+	var res: Dictionary = parser.data
 	_status_lbl.text = str(res.get("summary", "PASS"))
 	_output_edit.text = JSON.stringify({
 		"metrics": res.get("metrics", {}),
@@ -120,8 +141,10 @@ func _on_generate_pressed() -> void:
 
 	var scene_file := str(res.get("scene_file", ""))
 	if not scene_file.is_empty():
-		get_editor_interface().get_resource_filesystem().scan()
-		get_editor_interface().open_scene_from_path("res://" + scene_file)
+		var target := "res://" + scene_file
+		if FileAccess.file_exists(target):
+			get_editor_interface().get_resource_filesystem().scan()
+			get_editor_interface().open_scene_from_path(target)
 
 func _on_verify_pressed() -> void:
 	var root := get_editor_interface().get_edited_scene_root()

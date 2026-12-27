@@ -18,7 +18,12 @@ from typing import Any
 
 import validator as tv
 
-DEFAULT_MODEL = "gemini-3-flash-preview"
+DEFAULT_MODEL = "gemini-flash-lite-latest"
+FALLBACK_MODELS = (
+    "gemini-flash-lite-latest",
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite",
+)
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
@@ -118,17 +123,34 @@ def _load_env_key(env_name: str = "GEMINI_API_KEY") -> str:
     return ""
 
 
+def _call_model(
+    model: str, api_key: str, body: bytes, timeout_s: float
+) -> dict[str, Any]:
+    url = f"{API_BASE}/{model}:generateContent"
+    req = urllib.request.Request(
+        url=url,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def generate_validated(
     schema_name: str,
     prompt: str,
     model: str = DEFAULT_MODEL,
-    timeout_s: float = 30.0,
+    timeout_s: float = 20.0,
     max_retries: int = 2,
 ) -> dict[str, Any]:
     """Calls Gemini API using `GEMINI_API_KEY` from env or `.env` and returns validated JSON.
 
-    On a local `ValidationError`, feeds the exact structured violation back to Gemini
-    up to `max_retries` times so bounded numeric/cross-field errors self-correct.
+    Automatically falls back across `FALLBACK_MODELS` on timeout/transient 429/5xx, and
+    feeds local `ValidationError` messages back to the model up to `max_retries` times.
     """
     api_key = _load_env_key("GEMINI_API_KEY")
     if not api_key:
@@ -139,35 +161,40 @@ def generate_validated(
     if not model.replace("-", "").replace(".", "").isalnum():
         raise ValueError(f"invalid model identifier: {model!r}")
 
-    url = f"{API_BASE}/{model}:generateContent"
+    candidates: list[str] = [model]
+    for m in FALLBACK_MODELS:
+        if m not in candidates:
+            candidates.append(m)
+
     current_prompt = prompt
     last_error: Exception | None = None
 
     for _attempt in range(max_retries + 1):
         body = json.dumps(build_request_body(schema_name, current_prompt)).encode("utf-8")
-        req = urllib.request.Request(
-            url=url,
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "x-goog-api-key": api_key,
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-                raw_json = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            # Never echo request headers or API key; only surface safe API status message.
-            detail = ""
+        raw_json: dict[str, Any] | None = None
+        net_error: str = ""
+
+        for cand_model in candidates:
             try:
-                err_body = json.loads(exc.read().decode("utf-8"))
-                detail = str(err_body.get("error", {}).get("message", ""))[:180]
-            except Exception:
+                raw_json = _call_model(cand_model, api_key, body, timeout_s)
+                break
+            except urllib.error.HTTPError as exc:
                 detail = ""
-            raise RuntimeError(f"Gemini API HTTP {exc.code}: {detail}") from None
-        except urllib.error.URLError as exc:
-            raise RuntimeError(f"Gemini API network error: {exc.reason}") from None
+                try:
+                    err_body = json.loads(exc.read().decode("utf-8"))
+                    detail = str(err_body.get("error", {}).get("message", ""))[:180]
+                except Exception:
+                    detail = ""
+                net_error = f"HTTP {exc.code} ({cand_model}): {detail}"
+                if exc.code in (429, 500, 502, 503, 504):
+                    continue
+                raise RuntimeError(f"Gemini API {net_error}") from None
+            except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+                net_error = f"{type(exc).__name__} ({cand_model}): {exc}"
+                continue
+
+        if raw_json is None:
+            raise RuntimeError(f"Gemini API unavailable: {net_error}")
 
         try:
             return extract_and_validate(schema_name, raw_json)

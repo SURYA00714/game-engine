@@ -1,0 +1,124 @@
+{
+  "behaviors": {
+    "fast_goblin_guard": {
+      "behavior_id": "fast_goblin_guard",
+      "initial_state": "patrol",
+      "schema_version": 1,
+      "states": [
+        {
+          "action": "patrol",
+          "max_duration_s": 30.0,
+          "state_id": "patrol"
+        },
+        {
+          "action": "chase",
+          "max_duration_s": 60.0,
+          "state_id": "chase"
+        },
+        {
+          "action": "attack",
+          "max_duration_s": 10.0,
+          "state_id": "attack"
+        },
+        {
+          "action": "dead",
+          "max_duration_s": 120.0,
+          "state_id": "dead"
+        }
+      ],
+      "transitions": [
+        {
+          "from_state": "patrol",
+          "threshold": 5.0,
+          "to_state": "chase",
+          "trigger": "player_in_range"
+        },
+        {
+          "from_state": "chase",
+          "threshold": 1.5,
+          "to_state": "attack",
+          "trigger": "player_in_range"
+        },
+        {
+          "from_state": "chase",
+          "threshold": 8.0,
+          "to_state": "patrol",
+          "trigger": "player_out_of_range"
+        },
+        {
+          "from_state": "attack",
+          "threshold": 2.0,
+          "to_state": "chase",
+          "trigger": "player_out_of_range"
+        },
+        {
+          "from_state": "patrol",
+          "threshold": 0.0,
+          "to_state": "dead",
+          "trigger": "health_zero"
+        },
+        {
+          "from_state": "chase",
+          "threshold": 0.0,
+          "to_state": "dead",
+          "trigger": "health_zero"
+        },
+        {
+          "from_state": "attack",
+          "threshold": 0.0,
+          "to_state": "dead",
+          "trigger": "health_zero"
+        }
+      ]
+    }
+  },
+  "dialogues": {
+    "cave_briefing_01": {
+      "dialogue_id": "cave_briefing_01",
+      "entry_line_id": "line_1",
+      "lines": [
+        {
+          "choices": [
+            {
+              "label": "I am ready.",
+              "next_line_id": "line_2"
+            }
+          ],
+          "line_id": "line_1",
+          "speaker": "Scout",
+          "text": "Watch your step! There is a fast goblin guard patrolling this 6x6 rock cave."
+        },
+        {
+          "choices": [],
+          "line_id": "line_2",
+          "speaker": "Scout",
+          "text": "Find the exit tile before he spots you. Good luck!"
+        }
+      ],
+      "schema_version": 1
+    }
+  },
+  "entities": {
+    "goblin_guard_001": {
+      "base_mesh": "capsule",
+      "behavior_ref": "fast_goblin_guard",
+      "entity_id": "goblin_guard_001",
+      "entity_type": "enemy",
+      "name": "Fast Goblin Guard",
+      "optimization": {
+        "collision_mode": "capsule",
+        "lod_tier": "lod1_standard",
+        "max_draw_distance_m": 100.0,
+        "shadow_caster": true
+      },
+      "schema_version": 1,
+      "stats": {
+        "max_health": 50,
+        "move_speed": 8.5,
+        "radius": 0.5
+      }
+    }
+  },
+  "level_id": "goblin_cave_6x6",
+  "schema_version": 1
+}

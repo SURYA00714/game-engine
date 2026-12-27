@@ -1,12 +1,12 @@
 {
-  "data_file": "goblin_room.data.json",
+  "data_file": "goblin_cave_6x6.data.json",
   "entity_count": 1,
-  "level_id": "goblin_room",
+  "level_id": "goblin_cave_6x6",
   "node_count": 117,
-  "scene_file": "goblin_room.tscn",
-  "scene_sha256": "5bee40e9b34eb1182b1193319b987344cf6a9e9fd0d665eede39a0a66aa18a3a",
+  "scene_file": "goblin_cave_6x6.tscn",
+  "scene_sha256": "76407e450939c8d586bbdd39bc6da56b8b191eea1aa943d6d92c977902434413",
   "schema_version": 1,
   "script_refs_emitted": 0,
-  "shadow_caster_count": 0,
+  "shadow_caster_count": 1,
   "solid_tile_count": 36
 }
