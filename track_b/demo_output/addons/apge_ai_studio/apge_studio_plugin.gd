@@ -143,8 +143,10 @@ func _on_generation_done(code: int, raw_text: String) -> void:
 	if not scene_file.is_empty():
 		var target := "res://" + scene_file
 		if FileAccess.file_exists(target):
-			get_editor_interface().get_resource_filesystem().scan()
-			get_editor_interface().open_scene_from_path(target)
+			var ei := get_editor_interface()
+			ei.get_resource_filesystem().scan()
+			ei.open_scene_from_path(target)
+			ei.play_custom_scene(target)
 
 func _on_verify_pressed() -> void:
 	var root := get_editor_interface().get_edited_scene_root()

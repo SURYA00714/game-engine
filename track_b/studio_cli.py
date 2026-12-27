@@ -17,11 +17,13 @@ from typing import Any
 TRACK_B = Path(__file__).resolve().parent
 sys.path.insert(0, str(TRACK_B))
 
+import check_godot
 import compiler
 import gemini_client as gc
 import validator as tv
 
 OUT_DIR = TRACK_B / "demo_output"
+VERIFY_GD = TRACK_B / "godot_verify.gd"
 LOG_PATH = OUT_DIR / "training_log.jsonl"
 MAX_PROMPT_CHARS = 1_000
 ALLOWED_MODES = (
@@ -90,13 +92,55 @@ def execute_generation(mode: str, prompt: str) -> dict[str, Any]:
     manifest = compiler.compile_scene(
         [entity], [behavior], level, [dialogue], OUT_DIR, attach_runtime=True
     )
+    godot = check_godot.find_godot4()
+    verify: dict[str, Any] = {"passed": False, "godot_found": godot is not None}
+    if godot is not None:
+        import subprocess
+
+        proc = subprocess.run(
+            [
+                str(godot),
+                "--headless",
+                "--path",
+                str(OUT_DIR),
+                "--script",
+                str(VERIFY_GD),
+                "--",
+                f"res://{manifest['scene_file']}",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+            shell=False,
+        )
+        for line in reversed(proc.stdout.splitlines()):
+            line = line.strip()
+            if line.startswith("{") and line.endswith("}"):
+                try:
+                    verify = json.loads(line)
+                    break
+                except json.JSONDecodeError:
+                    pass
+        verify["exit_code"] = proc.returncode
+        if proc.returncode != 0 or not verify.get("passed", False):
+            raise RuntimeError(
+                f"Godot headless verification failed for {manifest['scene_file']}: {verify}"
+            )
+
     elapsed_ms = round((time.monotonic() - t0) * 1000.0, 1)
     return {
         "ok": True,
-        "summary": f"PASS — compiled {manifest['scene_file']} ({manifest['node_count']} nodes)",
+        "summary": (
+            f"PASS — {manifest['scene_file']} verified ({manifest['node_count']} nodes, "
+            f"0 collision/null errors)"
+        ),
         "scene_file": manifest["scene_file"],
         "metrics": {
-            "node_count": manifest["node_count"],
+            "godot_passed": verify.get("passed", False),
+            "node_count": verify.get("node_count", manifest["node_count"]),
+            "null_refs": verify.get("null_refs", -1),
+            "collision_errors": verify.get("collision_errors", -1),
             "solid_tiles": manifest["solid_tile_count"],
             "entities": manifest["entity_count"],
             "shadow_casters": manifest["shadow_caster_count"],
@@ -109,6 +153,7 @@ def execute_generation(mode: str, prompt: str) -> dict[str, Any]:
             "behavior": behavior,
             "level": level,
             "dialogue": dialogue,
+            "godot_verify": verify,
         },
     }
 

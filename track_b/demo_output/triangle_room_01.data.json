@@ -1,0 +1,123 @@
+{
+  "behaviors": {
+    "triangle_guardian": {
+      "behavior_id": "triangle_guardian",
+      "initial_state": "guard_idle",
+      "schema_version": 1,
+      "states": [
+        {
+          "action": "idle",
+          "max_duration_s": 30.0,
+          "state_id": "guard_idle"
+        },
+        {
+          "action": "patrol",
+          "max_duration_s": 60.0,
+          "state_id": "guard_patrol"
+        },
+        {
+          "action": "chase",
+          "max_duration_s": 45.0,
+          "state_id": "guard_chase"
+        },
+        {
+          "action": "attack",
+          "max_duration_s": 10.0,
+          "state_id": "guard_attack"
+        },
+        {
+          "action": "dead",
+          "max_duration_s": 1.0,
+          "state_id": "guard_dead"
+        }
+      ],
+      "transitions": [
+        {
+          "from_state": "guard_idle",
+          "threshold": 30.0,
+          "to_state": "guard_patrol",
+          "trigger": "timer_elapsed"
+        },
+        {
+          "from_state": "guard_patrol",
+          "threshold": 5.0,
+          "to_state": "guard_chase",
+          "trigger": "player_in_range"
+        },
+        {
+          "from_state": "guard_chase",
+          "threshold": 1.5,
+          "to_state": "guard_attack",
+          "trigger": "player_in_range"
+        },
+        {
+          "from_state": "guard_chase",
+          "threshold": 8.0,
+          "to_state": "guard_patrol",
+          "trigger": "player_out_of_range"
+        },
+        {
+          "from_state": "guard_attack",
+          "threshold": 2.0,
+          "to_state": "guard_chase",
+          "trigger": "player_out_of_range"
+        },
+        {
+          "from_state": "guard_attack",
+          "threshold": 0.0,
+          "to_state": "guard_dead",
+          "trigger": "health_zero"
+        }
+      ]
+    }
+  },
+  "dialogues": {
+    "triangle_briefing_01": {
+      "dialogue_id": "triangle_briefing_01",
+      "entry_line_id": "line_1",
+      "lines": [
+        {
+          "choices": [
+            {
+              "label": "Understood, let's proceed.",
+              "next_line_id": "line_2"
+            }
+          ],
+          "line_id": "line_1",
+          "speaker": "Instructor",
+          "text": "Be careful, creating a 2D triangle requires precise coordinate placement."
+        },
+        {
+          "choices": [],
+          "line_id": "line_2",
+          "speaker": "Instructor",
+          "text": "Good. Connect the three vertices and your shape will render instantly."
+        }
+      ],
+      "schema_version": 1
+    }
+  },
+  "entities": {
+    "enemy_triangle_guardian": {
+      "base_mesh": "rock_pillar",
+      "behavior_ref": "triangle_guardian",
+      "entity_id": "enemy_triangle_guardian",
+      "entity_type": "enemy",
+      "name": "Triangle Guardian",
+      "optimization": {
+        "collision_mode": "box",
+        "lod_tier": "lod1_standard",
+        "max_draw_distance_m": 120.0,
+        "shadow_caster": true
+      },
+      "schema_version": 1,
+      "stats": {
+        "max_health": 150,
+        "move_speed": 4.5,
+        "radius": 1.0
+      }
+    }
+  },
+  "level_id": "triangle_room_01",
+  "schema_version": 1
+}
