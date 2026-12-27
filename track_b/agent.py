@@ -112,6 +112,8 @@ def _build_placeholder_dialogue(entity_name: str) -> dict[str, Any]:
 
 def _decide_plan(prompt: str, mode: str) -> list[str]:
     """Determines the exact ordered tool plan for this prompt."""
+    if mode == "gdscript_agent":
+        return ["gdscript_agent"]
     if mode in ("create_entity", "define_behavior", "place_level_layout", "define_dialogue"):
         return [mode]
     low = prompt.lower()
@@ -127,8 +129,201 @@ def _decide_plan(prompt: str, mode: str) -> list[str]:
     return ["create_entity"]
 
 
+_GDSCRIPT_FORBIDDEN = (
+    "OS.execute",
+    "OS.create_process",
+    "OS.kill",
+    "DirAccess.remove_absolute",
+    "FileAccess.WRITE",
+    "HTTPRequest",
+    "HTTPClient",
+    "StreamPeer",
+)
+
+
+def _extract_gdscript(raw_text: str) -> str:
+    text: str = raw_text.strip()
+    if "```" in text:
+        parts = text.split("```")
+        if len(parts) >= 3:
+            block: str = parts[1].strip()
+            for prefix in ("gdscript", "gd"):
+                if block.lower().startswith(prefix):
+                    block = block[len(prefix) :].strip()
+                    break
+            text = block
+    if not text.startswith("extends ") and not text.startswith("@tool"):
+        raise ValueError("Generated output does not start with 'extends ...' or '@tool'")
+    for bad in _GDSCRIPT_FORBIDDEN:
+        if bad in text:
+            raise ValueError(f"Blocked unsafe API in generated GDScript: {bad}")
+    return text + "\n"
+
+
+def _check_gdscript_headless(script_rel: str) -> tuple[bool, str]:
+    godot = check_godot.find_godot4()
+    if godot is None:
+        return False, "Godot 4.x not found"
+    proc = subprocess.run(
+        [
+            str(godot),
+            "--headless",
+            "--path",
+            str(OUT_DIR),
+            "--check-only",
+            "--script",
+            f"res://{script_rel}",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=25,
+        check=False,
+        shell=False,
+    )
+    combined: str = (proc.stdout + "\n" + proc.stderr).strip()
+    has_err: bool = (
+        proc.returncode != 0
+        or "SCRIPT ERROR" in combined
+        or "Parse Error" in combined
+        or "ERROR:" in combined
+    )
+    return not has_err, combined[:800]
+
+
+def _slug_from_prompt(prompt: str) -> str:
+    cleaned: str = "".join(ch.lower() if ch.isalnum() else "_" for ch in prompt)
+    words: list[str] = [w for w in cleaned.split("_") if w][:4]
+    slug: str = "_".join(words) or "ai_script"
+    return slug[:28]
+
+
+def _write_script_preview_scene(slug: str, script_rel: str) -> str:
+    scene_name: str = f"{slug}_scene.tscn"
+    tscn: str = (
+        "[gd_scene load_steps=3 format=3]\n\n"
+        f'[ext_resource type="Script" path="res://{script_rel}" id="1_ai"]\n\n'
+        '[sub_resource type="Environment" id="Environment_1"]\n'
+        "background_mode = 1\n"
+        "background_color = Color(0.06, 0.08, 0.12, 1)\n"
+        "ambient_light_source = 2\n"
+        "ambient_light_color = Color(0.6, 0.65, 0.78, 1)\n"
+        "ambient_light_energy = 0.8\n\n"
+        f'[node name="{slug}" type="Node3D"]\n'
+        'script = ExtResource("1_ai")\n\n'
+        '[node name="WorldEnvironment" type="WorldEnvironment" parent="."]\n'
+        'environment = SubResource("Environment_1")\n\n'
+        '[node name="SunLight" type="DirectionalLight3D" parent="."]\n'
+        "transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 6, 4)\n"
+        "light_energy = 1.4\n\n"
+        '[node name="Camera3D" type="Camera3D" parent="."]\n'
+        "transform = Transform3D(1, 0, 0, 0, 0.906308, 0.422618, 0, -0.422618, 0.906308, 0, 2.2, 5.2)\n"
+        "current = true\n"
+    )
+    (OUT_DIR / scene_name).write_text(tscn, encoding="utf-8")
+    return scene_name
+
+
+def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]:
+    """Generates, safety-checks, Godot-verifies, and self-debugs universal GDScript."""
+    import urllib.error
+
+    t0: float = time.monotonic()
+    api_key: str = gc._load_env_key("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is not set in env or .env")
+
+    slug: str = _slug_from_prompt(prompt)
+    gen_dir: Path = OUT_DIR / "generated"
+    gen_dir.mkdir(parents=True, exist_ok=True)
+    script_rel: str = f"generated/{slug}.gd"
+    script_path: Path = OUT_DIR / script_rel
+
+    trace: list[dict[str, Any]] = [{"step": "plan", "tools": ["generate_gdscript", "check_only", "self_debug"]}]
+    base_instruction: str = (
+        "You are a senior Godot 4.7 GDScript engineer.\n"
+        "Write ONE complete, self-contained GDScript file extending Node3D.\n"
+        "STRICT RULES:\n"
+        "- Follow godot-gdscript-patterns: NO ':=' type inference anywhere; declare every variable, "
+        "constant, parameter, and return type explicitly.\n"
+        "- Use TAB indentation only (never mix spaces and tabs).\n"
+        "- Use Godot 4.7 APIs only (MeshInstance3D, ImmediateMesh, ArrayMesh, SurfaceTool, StandardMaterial3D, etc.).\n"
+        "- Never use OS.execute, HTTPRequest, or destructive file APIs.\n"
+        "- Build visible 3D geometry inside _ready() so the scene looks great immediately.\n"
+        "- Output ONLY raw GDScript code (no markdown explanation, no JSON).\n\n"
+        f"Task: {prompt}"
+    )
+    current_prompt: str = base_instruction
+    last_err: str = ""
+    final_code: str = ""
+
+    for attempt in range(max_debug_rounds):
+        payload: dict[str, Any] = {
+            "contents": [{"role": "user", "parts": [{"text": current_prompt}]}],
+            "generationConfig": {"temperature": 0.15},
+        }
+        body: bytes = json.dumps(payload).encode("utf-8")
+        raw_resp: dict[str, Any] | None = None
+        for cand in gc.FALLBACK_MODELS:
+            try:
+                raw_resp = gc._call_model(cand, api_key, body, 25.0)
+                break
+            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError):
+                continue
+        if raw_resp is None:
+            raise RuntimeError("All Gemini models unavailable for GDScript generation")
+
+        text: str = raw_resp["candidates"][0]["content"]["parts"][0]["text"]
+        try:
+            final_code = _extract_gdscript(text)
+        except ValueError as exc:
+            last_err = str(exc)
+            trace.append({"step": "debug:safety_or_format", "attempt": attempt, "error": last_err})
+            current_prompt = f"{base_instruction}\n\nPrevious output rejected: {last_err}. Fix strictly."
+            continue
+
+        script_path.write_text(final_code, encoding="utf-8")
+        ok, diag = _check_gdscript_headless(script_rel)
+        trace.append({"step": "tool:godot_check_only", "attempt": attempt, "passed": ok})
+        if ok:
+            break
+        last_err = diag
+        trace.append({"step": "debug:godot_error", "attempt": attempt, "error": diag[:240]})
+        current_prompt = (
+            f"{base_instruction}\n\n"
+            f"Previous script failed Godot 4.7 --check-only with:\n{diag}\n"
+            f"Fix EVERY error in this script and return the complete corrected file:\n{final_code}"
+        )
+    else:
+        raise RuntimeError(f"GDScript failed verification after {max_debug_rounds} attempts: {last_err}")
+
+    scene_file: str = _write_script_preview_scene(slug, script_rel)
+    verify: dict[str, Any] = _tool_verify_scene(scene_file)
+    trace.append({"step": "tool:verify_scene", "scene": scene_file, "passed": verify.get("passed")})
+    if not verify.get("passed", False):
+        raise RuntimeError(f"Preview scene failed verification: {verify}")
+
+    elapsed_ms: float = round((time.monotonic() - t0) * 1000.0, 1)
+    return {
+        "ok": True,
+        "summary": f"GDSCRIPT PASS — {scene_file} verified (0 errors)",
+        "scene_file": scene_file,
+        "metrics": {
+            "godot_passed": True,
+            "script_file": script_rel,
+            "node_count": verify.get("node_count", 0),
+            "null_refs": verify.get("null_refs", 0),
+            "collision_errors": verify.get("collision_errors", 0),
+            "latency_ms": elapsed_ms,
+        },
+        "trace": trace,
+        "output": {"script_path": script_rel, "scene_file": scene_file, "code": final_code},
+    }
+
+
 def run_agent(prompt: str, mode: str = "auto", max_debug_rounds: int = 2) -> dict[str, Any]:
     """Executes the full Plan -> Tool Calls -> Compile -> Verify -> Self-Debug loop."""
+    if mode == "gdscript_agent":
+        return run_gdscript_agent(prompt)
     t0 = time.monotonic()
     plan = _decide_plan(prompt, mode)
     trace: list[dict[str, Any]] = [{"step": "plan", "tools": plan}]

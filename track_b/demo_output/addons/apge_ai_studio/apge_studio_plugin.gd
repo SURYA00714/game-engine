@@ -13,6 +13,7 @@ var _verify_btn: Button
 var _thread: Thread
 
 const MODES: Array[String] = [
+	"gdscript_agent",
 	"auto",
 	"full_scene",
 	"create_entity",

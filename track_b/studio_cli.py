@@ -20,6 +20,7 @@ import agent
 
 MAX_PROMPT_CHARS = 1_000
 ALLOWED_MODES = (
+    "gdscript_agent",
     "auto",
     "full_scene",
     "create_entity",

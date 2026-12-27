@@ -23,21 +23,21 @@
           "choices": [],
           "line_id": "info",
           "speaker": "Inspector",
-          "text": "Previewing AI-generated object: 3D Circle Pillar."
+          "text": "Previewing AI-generated object: Square Prop."
         }
       ],
       "schema_version": 1
     }
   },
   "entities": {
-    "prop_circle_01": {
-      "base_mesh": "rock_pillar",
+    "prop_square_01": {
+      "base_mesh": "box",
       "behavior_ref": null,
-      "entity_id": "prop_circle_01",
+      "entity_id": "prop_square_01",
       "entity_type": "prop",
-      "name": "3D Circle Pillar",
+      "name": "Square Prop",
       "optimization": {
-        "collision_mode": "capsule",
+        "collision_mode": "box",
         "lod_tier": "lod1_standard",
         "max_draw_distance_m": 50.0,
         "shadow_caster": true
@@ -50,6 +50,6 @@
       }
     }
   },
-  "level_id": "prop_circle_01_view",
+  "level_id": "prop_square_01_view",
   "schema_version": 1
 }

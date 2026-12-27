@@ -1,0 +1,200 @@
+{
+  "metrics": {
+	"ai_scripts_emitted": 0.0,
+	"collision_errors": 0.0,
+	"entities": 1.0,
+	"godot_passed": true,
+	"latency_ms": 5069.9,
+	"node_count": 57.0,
+	"null_refs": 0.0,
+	"shadow_casters": 1.0,
+	"solid_tiles": 16.0
+  },
+  "output": {
+	"behavior": {
+	  "behavior_id": "showcase_idle",
+	  "initial_state": "idle",
+	  "schema_version": 1.0,
+	  "states": [
+		{
+		  "action": "idle",
+		  "max_duration_s": 10.0,
+		  "state_id": "idle"
+		}
+	  ],
+	  "transitions": []
+	},
+	"dialogue": {
+	  "dialogue_id": "showcase_info",
+	  "entry_line_id": "info",
+	  "lines": [
+		{
+		  "choices": [],
+		  "line_id": "info",
+		  "speaker": "Inspector",
+		  "text": "Previewing AI-generated object: Square Prop."
+		}
+	  ],
+	  "schema_version": 1.0
+	},
+	"entity": {
+	  "base_mesh": "box",
+	  "behavior_ref": null,
+	  "entity_id": "prop_square_01",
+	  "entity_type": "prop",
+	  "name": "Square Prop",
+	  "optimization": {
+		"collision_mode": "box",
+		"lod_tier": "lod1_standard",
+		"max_draw_distance_m": 50.0,
+		"shadow_caster": true
+	  },
+	  "schema_version": 1.0,
+	  "stats": {
+		"max_health": 100.0,
+		"move_speed": 0.0,
+		"radius": 1.0
+	  }
+	},
+	"godot_verify": {
+	  "collision_errors": 0.0,
+	  "exit_code": 0.0,
+	  "node_count": 57.0,
+	  "null_refs": 0.0,
+	  "passed": true,
+	  "scene_loads": true
+	},
+	"level": {
+	  "grid_height": 4.0,
+	  "grid_width": 4.0,
+	  "level_id": "prop_square_01_view",
+	  "placements": [
+		{
+		  "entity_ref": "prop_square_01",
+		  "x": 2.0,
+		  "y": 1.0,
+		  "yaw_deg": 0.0
+		}
+	  ],
+	  "schema_version": 1.0,
+	  "tile_size_m": 2.0,
+	  "tiles": [
+		{
+		  "tile_type": "rock_floor",
+		  "x": 0.0,
+		  "y": 0.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 1.0,
+		  "y": 0.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 2.0,
+		  "y": 0.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 3.0,
+		  "y": 0.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 0.0,
+		  "y": 1.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 1.0,
+		  "y": 1.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 2.0,
+		  "y": 1.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 3.0,
+		  "y": 1.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 0.0,
+		  "y": 2.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 1.0,
+		  "y": 2.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 2.0,
+		  "y": 2.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 3.0,
+		  "y": 2.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 0.0,
+		  "y": 3.0
+		},
+		{
+		  "tile_type": "spawn",
+		  "x": 1.0,
+		  "y": 3.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 2.0,
+		  "y": 3.0
+		},
+		{
+		  "tile_type": "rock_floor",
+		  "x": 3.0,
+		  "y": 3.0
+		}
+	  ]
+	},
+	"manifest": {
+	  "data_file": "prop_square_01_view.data.json",
+	  "entity_count": 1.0,
+	  "level_id": "prop_square_01_view",
+	  "node_count": 57.0,
+	  "scene_file": "prop_square_01_view.tscn",
+	  "scene_sha256": "a2a0756abf102aca60b6d9bfcfae6910b808abd768ddaa5856752d1511673c82",
+	  "schema_version": 1.0,
+	  "script_refs_emitted": 0.0,
+	  "shadow_caster_count": 1.0,
+	  "solid_tile_count": 16.0
+	}
+  },
+  "trace": [
+	{
+	  "step": "plan",
+	  "tools": [
+        "create_entity"
+	  ]
+	},
+	{
+	  "id": "prop_square_01",
+	  "mesh": "box",
+	  "step": "tool:create_entity"
+	},
+	{
+	  "attempt": 0.0,
+	  "scene": "prop_square_01_view.tscn",
+	  "step": "tool:compile_scene"
+	},
+	{
+	  "attempt": 0.0,
+	  "passed": true,
+	  "step": "tool:verify_scene"
+	}
+  ]
+}
