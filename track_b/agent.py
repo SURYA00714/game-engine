@@ -363,13 +363,23 @@ def _set_main_scene(scene_file: str) -> None:
     proj_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def _write_script_preview_scene(slug: str, script_rel: str, is_2d: bool = False) -> str:
+def _write_script_preview_scene(
+    slug: str, script_rel: str, is_2d: bool = False, script_code: str = ""
+) -> str:
     scene_name: str = f"{slug}_scene.tscn"
     if is_2d:
         tscn: str = (
             "[gd_scene load_steps=2 format=3]\n\n"
             f'[ext_resource type="Script" path="res://{script_rel}" id="1_ai"]\n\n'
             f'[node name="{slug}" type="Node2D"]\n'
+            'script = ExtResource("1_ai")\n'
+        )
+    elif "Camera3D.new()" in script_code:
+        # Script manages its own follow/orbit Camera3D; omit wrapper Camera3D so it cannot hijack view.
+        tscn = (
+            "[gd_scene load_steps=2 format=3]\n\n"
+            f'[ext_resource type="Script" path="res://{script_rel}" id="1_ai"]\n\n'
+            f'[node name="{slug}" type="Node3D"]\n'
             'script = ExtResource("1_ai")\n'
         )
     else:
@@ -397,10 +407,52 @@ def _write_script_preview_scene(slug: str, script_rel: str, is_2d: bool = False)
     return scene_name
 
 
-def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]:
-    """Generates, safety-checks, Godot-verifies, and self-debugs universal GDScript."""
+def _call_gdscript_llm(api_key: str, prompt_text: str, timeout_s: float = 45.0) -> tuple[str, str]:
+    """Calls Gemini fallback chain and returns `(raw_text, finish_reason)`."""
     import urllib.error
 
+    payload: dict[str, Any] = {
+        "contents": [{"role": "user", "parts": [{"text": prompt_text}]}],
+        "generationConfig": {"temperature": 0.15, "maxOutputTokens": 16384},
+    }
+    body: bytes = json.dumps(payload).encode("utf-8")
+    raw_resp: dict[str, Any] | None = None
+    for cand in gc.FALLBACK_MODELS:
+        try:
+            raw_resp = gc._call_model(cand, api_key, body, timeout_s)
+            break
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError):
+            continue
+    if raw_resp is None:
+        raise RuntimeError("All Gemini models unavailable for GDScript generation")
+    cand0: dict[str, Any] = raw_resp["candidates"][0]
+    text: str = cand0["content"]["parts"][0]["text"]
+    return text, str(cand0.get("finishReason", "STOP"))
+
+
+def _expand_game_spec(api_key: str, prompt: str, is_2d: bool, ref_notes: str) -> str:
+    """Expands even a short casual prompt into a concrete Godot 4.7 game & camera spec."""
+    dim = "2D" if is_2d else "3D"
+    director_prompt = (
+        f"You are a Game Design Director planning a polished Godot 4.7 {dim} game.\n"
+        "Turn the user's request into a crisp 10-bullet implementation spec:\n"
+        "- Camera setup (for 3D: follow camera_pivot + Camera3D with current=true, offset & look_at)\n"
+        "- Exact player movement, jump/physics constants, and reachability math\n"
+        "- Exact item/coin/enemy count and reachable coordinates above platforms\n"
+        "- Visuals using ProcKit (`res://proc_kit.gd`) + `res://shaders/*.gdshader` + sky/lighting\n"
+        "- Complete HUD, start/pause/win/gameover states, and full Restart\n\n"
+        f"Reference notes:\n{ref_notes or 'Use standard Godot 4.7 CharacterBody3D/Node2D patterns.'}\n\n"
+        f"User request: {prompt}"
+    )
+    try:
+        spec, _ = _call_gdscript_llm(api_key, director_prompt, timeout_s=25.0)
+        return spec.strip()[:2000]
+    except RuntimeError:
+        return prompt
+
+
+def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]:
+    """Generates, safety-checks, Godot-verifies, polishes, and self-debugs universal GDScript."""
     t0: float = time.monotonic()
     api_key: str = gc._load_env_key("GEMINI_API_KEY")
     if not api_key:
@@ -418,22 +470,31 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
         {
             "step": "plan",
             "tools": [
+                "search_godot_reference",
+                "expand_game_spec",
                 "load_skill_pack",
-                "generate_gdscript",
+                "generate_skeleton",
                 "quality_lint",
                 "check_only",
                 "runtime_30frames",
-                "self_debug",
+                "polish_pass",
             ],
             "is_2d": is_2d,
         }
     ]
+    ref_notes: str = gc.search_godot_reference(prompt)
+    trace.append({"step": "tool:search_godot_reference", "found": bool(ref_notes)})
+    game_spec: str = _expand_game_spec(api_key, prompt, is_2d, ref_notes)
+    trace.append({"step": "tool:expand_game_spec", "chars": len(game_spec)})
+
     skill_rules: str = skills_loader.load_skill_pack(is_2d)
     base_instruction: str = (
         "You are a senior Godot 4.7 GDScript game engineer.\n"
-        f"Write ONE complete, polished, self-contained GDScript file extending {root_type}.\n\n"
+        f"Write ONE complete, polished, compact (<= 240 lines) GDScript file extending {root_type}.\n"
+        "Use `ProcKit` (`res://proc_kit.gd`) helpers for 3D meshes instead of verbose manual mesh boilerplate.\n\n"
         f"{skill_rules}\n\n"
-        f"Task: {prompt}"
+        f"Game Design Spec:\n{game_spec}\n\n"
+        f"Original User Request: {prompt}"
     )
     current_prompt: str = base_instruction
     last_err: str = ""
@@ -441,23 +502,8 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
     scene_file: str = ""
 
     for attempt in range(max_debug_rounds):
-        payload: dict[str, Any] = {
-            "contents": [{"role": "user", "parts": [{"text": current_prompt}]}],
-            "generationConfig": {"temperature": 0.15, "maxOutputTokens": 8192},
-        }
-        body: bytes = json.dumps(payload).encode("utf-8")
-        raw_resp: dict[str, Any] | None = None
-        for cand in gc.FALLBACK_MODELS:
-            try:
-                raw_resp = gc._call_model(cand, api_key, body, 45.0)
-                break
-            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError):
-                continue
-        if raw_resp is None:
-            raise RuntimeError("All Gemini models unavailable for GDScript generation")
-
-        cand0: dict[str, Any] = raw_resp["candidates"][0]
-        if cand0.get("finishReason") == "MAX_TOKENS":
+        text, finish_reason = _call_gdscript_llm(api_key, current_prompt, timeout_s=45.0)
+        if finish_reason == "MAX_TOKENS":
             last_err = "Output truncated at MAX_TOKENS"
             trace.append({"step": "debug:truncated", "attempt": attempt, "error": last_err})
             current_prompt = (
@@ -467,7 +513,6 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
             )
             continue
 
-        text: str = cand0["content"]["parts"][0]["text"]
         try:
             final_code = _extract_gdscript(text)
         except ValueError as exc:
@@ -508,7 +553,7 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
             )
             continue
 
-        scene_file = _write_script_preview_scene(slug, script_rel, is_2d=is_2d)
+        scene_file = _write_script_preview_scene(slug, script_rel, is_2d=is_2d, script_code=final_code)
         rt_ok, rt_diag = _run_scene_runtime_check(scene_file)
         trace.append({"step": "tool:godot_runtime_30frames", "attempt": attempt, "passed": rt_ok})
         if rt_ok:
@@ -523,6 +568,40 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
         )
     else:
         raise RuntimeError(f"GDScript failed verification after {max_debug_rounds} attempts: {last_err}")
+
+    # Phase B (3D polish pass): if 3D script didn't already use APGEProcKit, ask Gemini to enhance visuals
+    # while keeping all verified gameplay intact; keep verified skeleton if polish fails.
+    if not is_2d and "proc_kit.gd" not in final_code:
+        polish_prompt = (
+            f"{skill_rules}\n\n"
+            "Upgrade this VERIFIED working 3D GDScript skeleton by replacing plain box/capsule placeholders "
+            "with `const ProcKit: GDScript = preload(\"res://proc_kit.gd\")` builders "
+            "(`build_stylized_character`, `build_lowpoly_tree`, `build_spinning_coin`, `build_goal_portal`, "
+            "`build_floating_island`, `build_hover_craft`, etc.), adding `ProceduralSkyMaterial` sky, "
+            "and ensuring smooth third-person follow camera (`camera.current = true`) and reachable items.\n"
+            "Keep ALL gameplay, controls, scoring, and restart logic working. Keep under 280 lines.\n\n"
+            f"Verified skeleton:\n{final_code}"
+        )
+        try:
+            p_text, p_finish = _call_gdscript_llm(api_key, polish_prompt, timeout_s=45.0)
+            if p_finish != "MAX_TOKENS":
+                polished = _extract_gdscript(p_text)
+                p_lint, _ = skills_loader.lint_gdscript_quality(polished, is_2d)
+                if not p_lint:
+                    script_path.write_text(polished, encoding="utf-8")
+                    p_ok, _ = _check_gdscript_headless(script_rel)
+                    p_scene = _write_script_preview_scene(slug, script_rel, is_2d=is_2d, script_code=polished)
+                    p_rt_ok, _ = _run_scene_runtime_check(p_scene) if p_ok else (False, "")
+                    trace.append({"step": "tool:polish_pass", "passed": p_ok and p_rt_ok})
+                    if p_ok and p_rt_ok:
+                        final_code = polished
+                        scene_file = p_scene
+                    else:
+                        script_path.write_text(final_code, encoding="utf-8")
+                        scene_file = _write_script_preview_scene(slug, script_rel, is_2d=is_2d, script_code=final_code)
+        except (RuntimeError, ValueError):
+            script_path.write_text(final_code, encoding="utf-8")
+            trace.append({"step": "tool:polish_pass", "passed": False})
 
     verify: dict[str, Any] = _tool_verify_scene(scene_file)
     trace.append({"step": "tool:verify_scene", "scene": scene_file, "passed": verify.get("passed")})

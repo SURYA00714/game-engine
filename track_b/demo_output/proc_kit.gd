@@ -201,3 +201,150 @@ static func build_synthwave_sun() -> Node3D:
 	quad.size = Vector2(46.0, 46.0)
 	root.add_child(make_part(quad, sun_mat, Vector3(0.0, 15.0, -108.0)))
 	return root
+
+static func build_stylized_character(primary: Color = Color(0.18, 0.55, 0.95), accent: Color = Color(0.0, 0.92, 1.0)) -> Node3D:
+	var root: Node3D = Node3D.new()
+	var body_fallback: StandardMaterial3D = make_emissive_mat(primary, Color.BLACK, 0.0, 0.35, 0.2)
+	var body_mat: Material = make_shader_mat(
+		"res://shaders/fresnel_rim.gdshader",
+		{"base_color": primary, "rim_color": accent, "rim_power": 2.6, "rim_intensity": 1.6, "metallic_val": 0.25},
+		body_fallback
+	)
+	var skin_mat: StandardMaterial3D = make_emissive_mat(Color(0.95, 0.78, 0.65), Color.BLACK, 0.0, 0.55, 0.0)
+	var visor_mat: StandardMaterial3D = make_emissive_mat(accent, accent, 2.2, 0.15, 0.2)
+	var dark_mat: StandardMaterial3D = make_emissive_mat(Color(0.12, 0.14, 0.18), Color.BLACK, 0.0, 0.6, 0.2)
+
+	var torso: CapsuleMesh = CapsuleMesh.new()
+	torso.radius = 0.28
+	torso.height = 0.78
+	torso.radial_segments = 10
+	root.add_child(make_part(torso, body_mat, Vector3(0.0, 0.78, 0.0)))
+
+	var head: SphereMesh = SphereMesh.new()
+	head.radius = 0.24
+	head.height = 0.48
+	head.radial_segments = 12
+	head.rings = 8
+	root.add_child(make_part(head, skin_mat, Vector3(0.0, 1.38, 0.0)))
+
+	var visor: BoxMesh = BoxMesh.new()
+	visor.size = Vector3(0.34, 0.11, 0.14)
+	root.add_child(make_part(visor, visor_mat, Vector3(0.0, 1.40, -0.19)))
+
+	var arm: CapsuleMesh = CapsuleMesh.new()
+	arm.radius = 0.09
+	arm.height = 0.52
+	arm.radial_segments = 8
+	root.add_child(make_part(arm, body_mat, Vector3(-0.38, 0.80, 0.0), Vector3(0.0, 0.0, 12.0)))
+	root.add_child(make_part(arm, body_mat, Vector3(0.38, 0.80, 0.0), Vector3(0.0, 0.0, -12.0)))
+
+	var leg: CapsuleMesh = CapsuleMesh.new()
+	leg.radius = 0.11
+	leg.height = 0.46
+	leg.radial_segments = 8
+	root.add_child(make_part(leg, dark_mat, Vector3(-0.14, 0.26, 0.0)))
+	root.add_child(make_part(leg, dark_mat, Vector3(0.14, 0.26, 0.0)))
+	return root
+
+static func build_lowpoly_tree(scale_val: float = 1.0) -> Node3D:
+	var root: Node3D = Node3D.new()
+	var trunk_mat: StandardMaterial3D = make_emissive_mat(Color(0.38, 0.24, 0.12), Color.BLACK, 0.0, 0.85, 0.0)
+	var leaf_mat1: StandardMaterial3D = make_emissive_mat(Color(0.14, 0.52, 0.22), Color.BLACK, 0.0, 0.75, 0.0)
+	var leaf_mat2: StandardMaterial3D = make_emissive_mat(Color(0.20, 0.65, 0.28), Color.BLACK, 0.0, 0.75, 0.0)
+
+	var trunk: CylinderMesh = CylinderMesh.new()
+	trunk.top_radius = 0.18
+	trunk.bottom_radius = 0.28
+	trunk.height = 1.6
+	trunk.radial_segments = 7
+	root.add_child(make_part(trunk, trunk_mat, Vector3(0.0, 0.8, 0.0)))
+
+	var cone1: CylinderMesh = CylinderMesh.new()
+	cone1.top_radius = 0.05
+	cone1.bottom_radius = 1.25
+	cone1.height = 1.8
+	cone1.radial_segments = 7
+	root.add_child(make_part(cone1, leaf_mat1, Vector3(0.0, 2.2, 0.0)))
+
+	var cone2: CylinderMesh = CylinderMesh.new()
+	cone2.top_radius = 0.02
+	cone2.bottom_radius = 0.90
+	cone2.height = 1.4
+	cone2.radial_segments = 7
+	root.add_child(make_part(cone2, leaf_mat2, Vector3(0.0, 3.1, 0.0)))
+
+	root.scale = Vector3(scale_val, scale_val, scale_val)
+	return root
+
+static func build_spinning_coin() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var fallback: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.84, 0.12), Color(1.0, 0.72, 0.05), 2.2, 0.18, 0.75)
+	var coin_mat: Material = make_shader_mat(
+		"res://shaders/energy_orb.gdshader",
+		{"core_color": Color(1.0, 0.86, 0.15), "edge_color": Color(1.0, 0.98, 0.65), "pulse_speed": 4.5, "intensity": 1.6},
+		fallback
+	)
+	var rim_mat: StandardMaterial3D = make_emissive_mat(Color(0.95, 0.68, 0.08), Color(0.9, 0.6, 0.0), 1.0, 0.25, 0.85)
+
+	var disc: CylinderMesh = CylinderMesh.new()
+	disc.top_radius = 0.42
+	disc.bottom_radius = 0.42
+	disc.height = 0.10
+	disc.radial_segments = 16
+	root.add_child(make_part(disc, coin_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0)))
+
+	var ring: TorusMesh = TorusMesh.new()
+	ring.inner_radius = 0.36
+	ring.outer_radius = 0.45
+	ring.rings = 16
+	ring.ring_segments = 8
+	root.add_child(make_part(ring, rim_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0)))
+	return root
+
+static func build_goal_portal(color: Color = Color(0.15, 0.75, 1.0)) -> Node3D:
+	var root: Node3D = Node3D.new()
+	var ring_mat: StandardMaterial3D = make_emissive_mat(color, color, 2.8, 0.2, 0.4)
+	var base_mat: StandardMaterial3D = make_emissive_mat(Color(0.14, 0.16, 0.22), Color.BLACK, 0.0, 0.5, 0.6)
+
+	var pad: CylinderMesh = CylinderMesh.new()
+	pad.top_radius = 1.6
+	pad.bottom_radius = 1.8
+	pad.height = 0.25
+	pad.radial_segments = 16
+	root.add_child(make_part(pad, base_mat, Vector3(0.0, 0.12, 0.0)))
+
+	var arch: TorusMesh = TorusMesh.new()
+	arch.inner_radius = 1.35
+	arch.outer_radius = 1.60
+	arch.rings = 20
+	arch.ring_segments = 10
+	root.add_child(make_part(arch, ring_mat, Vector3(0.0, 1.65, 0.0), Vector3(90.0, 0.0, 0.0)))
+
+	var beacon: CylinderMesh = CylinderMesh.new()
+	beacon.top_radius = 0.08
+	beacon.bottom_radius = 0.22
+	beacon.height = 6.0
+	beacon.radial_segments = 10
+	root.add_child(make_part(beacon, ring_mat, Vector3(0.0, 3.0, 0.0)))
+	return root
+
+static func build_floating_island(size: Vector3, top_color: Color = Color(0.22, 0.62, 0.28), rock_color: Color = Color(0.36, 0.28, 0.22)) -> Node3D:
+	var root: Node3D = Node3D.new()
+	var grass_mat: StandardMaterial3D = make_emissive_mat(top_color, Color.BLACK, 0.0, 0.8, 0.0)
+	var rock_mat: StandardMaterial3D = make_emissive_mat(rock_color, Color.BLACK, 0.0, 0.9, 0.0)
+
+	var top_box: BoxMesh = BoxMesh.new()
+	top_box.size = Vector3(size.x, 0.45, size.z)
+	root.add_child(make_part(top_box, grass_mat, Vector3(0.0, -0.225, 0.0)))
+
+	var rock_base: BoxMesh = BoxMesh.new()
+	rock_base.size = Vector3(size.x * 0.92, size.y, size.z * 0.92)
+	root.add_child(make_part(rock_base, rock_mat, Vector3(0.0, -0.45 - size.y * 0.5, 0.0)))
+
+	var spire: CylinderMesh = CylinderMesh.new()
+	spire.top_radius = minf(size.x, size.z) * 0.42
+	spire.bottom_radius = 0.4
+	spire.height = size.y * 1.4
+	spire.radial_segments = 8
+	root.add_child(make_part(spire, rock_mat, Vector3(0.0, -0.45 - size.y - size.y * 0.7, 0.0)))
+	return root

@@ -211,6 +211,44 @@ def generate_validated(
     raise last_error
 
 
+def search_godot_reference(topic: str, timeout_s: float = 12.0) -> str:
+    """Queries Gemini with Google Search grounding for concise Godot 4.x reference patterns.
+
+    Returns a short text brief, or `""` if offline / unsupported / quota-limited.
+    """
+    api_key = _load_env_key("GEMINI_API_KEY")
+    if not api_key:
+        return ""
+    payload: dict[str, Any] = {
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "text": (
+                            "Give a concise 6-bullet technical reference for Godot 4.x GDScript "
+                            f"(camera rig, physics, level layout, and visual polish) for: {topic[:240]}"
+                        )
+                    }
+                ],
+            }
+        ],
+        "tools": [{"google_search": {}}],
+        "generationConfig": {"temperature": 0.1, "maxOutputTokens": 512},
+    }
+    body = json.dumps(payload).encode("utf-8")
+    for cand in FALLBACK_MODELS:
+        try:
+            resp = _call_model(cand, api_key, body, timeout_s)
+            parts = resp["candidates"][0]["content"]["parts"]
+            text = "\n".join(p.get("text", "") for p in parts if "text" in p).strip()
+            if text:
+                return text[:1600]
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError, KeyError, IndexError):
+            continue
+    return ""
+
+
 def log_validated_pair(log_path: Path, schema_name: str, prompt: str, validated: dict[str, Any]) -> None:
     """Appends a clean (prompt -> validated JSON) record for future fine-tuning data."""
     log_path.parent.mkdir(parents=True, exist_ok=True)

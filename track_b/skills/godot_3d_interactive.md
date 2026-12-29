@@ -1,7 +1,16 @@
 # Godot 4.7 — 3D Interactive Scene Quality Rules
 
 - **Two-Phase Build Rule (Skeleton First → Enhance):** Build clean, working GDScript gameplay first (controls, physics, collisions, HUD, restart), keeping visual helpers isolated in `_setup_player()`, `_setup_world()`, and `_spawn_*()`. Once the skeleton runs error-free, enhance visuals with `const ProcKit: GDScript = preload("res://proc_kit.gd")` and `res://shaders/*.gdshader` instead of rewriting gameplay logic.
-- **Use `APGEProcKit` (`preload("res://proc_kit.gd")`) for visuals:** Prefer `ProcKit.build_hover_craft()`, `build_laser_barrier()`, `build_energy_orb()`, `build_city_tower()`, `build_synthwave_sun()`, `make_emissive_mat()`, `make_shader_mat()`, and `make_part()` instead of stacking plain flat boxes.
+- **Use `APGEProcKit` (`const ProcKit: GDScript = preload("res://proc_kit.gd")`) exact signatures:**
+  - `ProcKit.build_stylized_character(primary: Color, accent: Color) -> Node3D`
+  - `ProcKit.build_lowpoly_tree(scale_val: float = 1.0) -> Node3D`
+  - `ProcKit.build_spinning_coin() -> Node3D`
+  - `ProcKit.build_goal_portal(color: Color = Color(0.15, 0.75, 1.0)) -> Node3D`
+  - `ProcKit.build_floating_island(size: Vector3, top_color: Color, rock_color: Color) -> Node3D`
+  - `ProcKit.build_hover_craft() -> Node3D` | `build_laser_barrier() -> Node3D` | `build_energy_orb() -> Node3D`
+  - `ProcKit.build_city_tower(width: float, height: float, depth: float, win_color: Color) -> Node3D` | `build_synthwave_sun() -> Node3D`
+  - `ProcKit.make_emissive_mat(albedo: Color, emission: Color, energy: float, rough: float = 0.35, metal: float = 0.25) -> StandardMaterial3D`
+  - `ProcKit.make_shader_mat(shader_path: String, params: Dictionary, fallback: Material) -> Material` | `make_part(mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D`
 - **Reusable MIT Shaders (`res://shaders/`, zero texture lookups, Radeon 610M friendly):**
   - `res://shaders/neon_grid.gdshader` (`base_color`, `line_color`, `cross_color`, `grid_scale`, `line_width`, `scroll_speed`, `glow_energy`)
   - `res://shaders/fresnel_rim.gdshader` (`base_color`, `rim_color`, `rim_power`, `rim_intensity`, `roughness_val`, `metallic_val`)

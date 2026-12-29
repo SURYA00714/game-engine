@@ -12,6 +12,7 @@ SKILLS_DIR = Path(__file__).resolve().parent / "skills"
 def load_skill_pack(is_2d: bool) -> str:
     """Loads compact, relevant Godot 4.7 skill markdown files for the prompt."""
     names: list[str] = [
+        "game_design_director.md",
         "godot_2d_arcade.md" if is_2d else "godot_3d_interactive.md",
         "godot_qa_checklist.md",
     ]
@@ -53,6 +54,8 @@ def lint_gdscript_quality(code: str, is_2d: bool) -> tuple[list[str], list[str]]
 
     if is_2d and "CanvasLayer" not in code:
         warnings.append("2D game lacks CanvasLayer for HUD/overlays (may draw behind sprites/obstacles)")
+    if not is_2d and "Camera3D.new()" in code and ".current = true" not in code:
+        errors.append("3D script creates Camera3D.new() without setting `camera.current = true`")
     if is_2d and "KEY_R" not in code and "_reset" not in code:
         warnings.append("2D game appears to lack an instant restart handler (KEY_R / _reset)")
     if ("InputEventKey" in code or "is_key_pressed" in code) and "physical_keycode" not in code:
