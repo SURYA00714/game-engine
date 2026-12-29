@@ -1,0 +1,174 @@
+extends RefCounted
+class_name APGEProcKit
+# Reusable, low-end-optimized procedural 3D art kit for Godot 4.7 (60 FPS on Radeon 610M).
+# Strict explicit typing (godot-gdscript-patterns): no `:=`, tabs only, BoxMesh = 1 surface.
+
+static func make_emissive_mat(albedo: Color, emission: Color, energy: float, rough: float = 0.35, metal: float = 0.25) -> StandardMaterial3D:
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = albedo
+	mat.roughness = rough
+	mat.metallic = metal
+	if energy > 0.0:
+		mat.emission_enabled = true
+		mat.emission = emission
+		mat.emission_energy_multiplier = energy
+	return mat
+
+static func make_part(mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+static func build_hover_craft() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var hull_mat: StandardMaterial3D = make_emissive_mat(Color(0.11, 0.13, 0.19), Color.BLACK, 0.0, 0.28, 0.72)
+	var trim_mat: StandardMaterial3D = make_emissive_mat(Color(0.0, 0.85, 1.0), Color(0.0, 0.88, 1.0), 2.4, 0.2, 0.1)
+	var accent_mat: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.12, 0.58), Color(1.0, 0.12, 0.58), 2.2, 0.2, 0.1)
+	var canopy_mat: StandardMaterial3D = make_emissive_mat(Color(0.06, 0.18, 0.28), Color(0.0, 0.55, 0.9), 0.75, 0.08, 0.9)
+	var flame_mat: StandardMaterial3D = make_emissive_mat(Color(0.45, 0.98, 1.0), Color(0.25, 0.95, 1.0), 4.0, 0.1, 0.0)
+
+	# Sleek central fuselage
+	var fuselage: BoxMesh = BoxMesh.new()
+	fuselage.size = Vector3(0.86, 0.30, 1.85)
+	root.add_child(make_part(fuselage, hull_mat, Vector3(0.0, 0.0, 0.0)))
+
+	# Tapered wedge nose
+	var nose: PrismMesh = PrismMesh.new()
+	nose.size = Vector3(0.84, 0.95, 0.28)
+	root.add_child(make_part(nose, hull_mat, Vector3(0.0, -0.02, -1.35), Vector3(-90.0, 0.0, 0.0)))
+
+	# Cockpit canopy
+	var canopy: BoxMesh = BoxMesh.new()
+	canopy.size = Vector3(0.56, 0.22, 0.92)
+	root.add_child(make_part(canopy, canopy_mat, Vector3(0.0, 0.22, -0.18), Vector3(12.0, 0.0, 0.0)))
+
+	# Spine neon stripe
+	var spine: BoxMesh = BoxMesh.new()
+	spine.size = Vector3(0.10, 0.05, 1.35)
+	root.add_child(make_part(spine, accent_mat, Vector3(0.0, 0.18, 0.42)))
+
+	# Swept-back side wings with cyan leading trim
+	var wing: BoxMesh = BoxMesh.new()
+	wing.size = Vector3(0.95, 0.07, 0.68)
+	root.add_child(make_part(wing, hull_mat, Vector3(-0.82, -0.05, 0.28), Vector3(0.0, -22.0, -6.0)))
+	root.add_child(make_part(wing, hull_mat, Vector3(0.82, -0.05, 0.28), Vector3(0.0, 22.0, 6.0)))
+
+	var wing_edge: BoxMesh = BoxMesh.new()
+	wing_edge.size = Vector3(0.98, 0.05, 0.08)
+	root.add_child(make_part(wing_edge, trim_mat, Vector3(-0.84, -0.03, -0.02), Vector3(0.0, -22.0, -6.0)))
+	root.add_child(make_part(wing_edge, trim_mat, Vector3(0.84, -0.03, -0.02), Vector3(0.0, 22.0, 6.0)))
+
+	# Tail stabilizer fins
+	var fin: BoxMesh = BoxMesh.new()
+	fin.size = Vector3(0.06, 0.36, 0.46)
+	root.add_child(make_part(fin, accent_mat, Vector3(-0.46, 0.22, 0.78), Vector3(-16.0, 0.0, 14.0)))
+	root.add_child(make_part(fin, accent_mat, Vector3(0.46, 0.22, 0.78), Vector3(-16.0, 0.0, -14.0)))
+
+	# Twin cylindrical thrusters + glowing flame cones
+	var eng: CylinderMesh = CylinderMesh.new()
+	eng.top_radius = 0.14
+	eng.bottom_radius = 0.18
+	eng.height = 0.50
+	eng.radial_segments = 10
+	root.add_child(make_part(eng, hull_mat, Vector3(-0.28, -0.02, 1.02), Vector3(90.0, 0.0, 0.0)))
+	root.add_child(make_part(eng, hull_mat, Vector3(0.28, -0.02, 1.02), Vector3(90.0, 0.0, 0.0)))
+
+	var flame: CylinderMesh = CylinderMesh.new()
+	flame.top_radius = 0.02
+	flame.bottom_radius = 0.13
+	flame.height = 0.55
+	flame.radial_segments = 8
+	var fl: MeshInstance3D = make_part(flame, flame_mat, Vector3(-0.28, -0.02, 1.48), Vector3(90.0, 0.0, 0.0))
+	fl.name = "FlameL"
+	var fr: MeshInstance3D = make_part(flame, flame_mat, Vector3(0.28, -0.02, 1.48), Vector3(90.0, 0.0, 0.0))
+	fr.name = "FlameR"
+	root.add_child(fl)
+	root.add_child(fr)
+
+	# Soft cyan hover underglow
+	var glow: OmniLight3D = OmniLight3D.new()
+	glow.position = Vector3(0.0, -0.25, 0.2)
+	glow.light_color = Color(0.0, 0.9, 1.0)
+	glow.light_energy = 2.0
+	glow.omni_range = 4.5
+	glow.shadow_enabled = false
+	root.add_child(glow)
+	return root
+
+static func build_laser_barrier() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var frame_mat: StandardMaterial3D = make_emissive_mat(Color(0.14, 0.14, 0.18), Color.BLACK, 0.0, 0.5, 0.65)
+	var laser_mat: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.12, 0.18), Color(1.0, 0.08, 0.20), 3.8, 0.15, 0.0)
+
+	var post: BoxMesh = BoxMesh.new()
+	post.size = Vector3(0.22, 1.45, 0.26)
+	root.add_child(make_part(post, frame_mat, Vector3(-0.84, 0.72, 0.0)))
+	root.add_child(make_part(post, frame_mat, Vector3(0.84, 0.72, 0.0)))
+
+	var bar: BoxMesh = BoxMesh.new()
+	bar.size = Vector3(1.56, 0.13, 0.10)
+	root.add_child(make_part(bar, laser_mat, Vector3(0.0, 0.45, 0.0)))
+	root.add_child(make_part(bar, laser_mat, Vector3(0.0, 0.85, 0.0)))
+	root.add_child(make_part(bar, laser_mat, Vector3(0.0, 1.25, 0.0)))
+	return root
+
+static func build_energy_orb() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var core_mat: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.86, 0.18), Color(1.0, 0.78, 0.08), 3.5, 0.1, 0.3)
+	var ring_mat: StandardMaterial3D = make_emissive_mat(Color(0.2, 0.95, 1.0), Color(0.1, 0.9, 1.0), 2.5, 0.15, 0.2)
+
+	var sphere: SphereMesh = SphereMesh.new()
+	sphere.radius = 0.34
+	sphere.height = 0.68
+	sphere.radial_segments = 12
+	sphere.rings = 8
+	root.add_child(make_part(sphere, core_mat, Vector3.ZERO))
+
+	var ring: TorusMesh = TorusMesh.new()
+	ring.inner_radius = 0.44
+	ring.outer_radius = 0.54
+	ring.rings = 16
+	ring.ring_segments = 8
+	root.add_child(make_part(ring, ring_mat, Vector3.ZERO, Vector3(58.0, 0.0, 22.0)))
+	return root
+
+static func build_city_tower(width: float, height: float, depth: float, win_color: Color) -> Node3D:
+	var root: Node3D = Node3D.new()
+	var body_mat: StandardMaterial3D = make_emissive_mat(Color(0.05, 0.04, 0.10), Color.BLACK, 0.0, 0.7, 0.3)
+	var win_mat: StandardMaterial3D = make_emissive_mat(win_color, win_color, 1.6, 0.2, 0.0)
+
+	var body: BoxMesh = BoxMesh.new()
+	body.size = Vector3(width, height, depth)
+	root.add_child(make_part(body, body_mat, Vector3(0.0, height * 0.5, 0.0)))
+
+	var strip: BoxMesh = BoxMesh.new()
+	strip.size = Vector3(width * 1.02, 0.28, depth * 1.02)
+	var bands: int = mini(5, maxi(2, int(height / 5.5)))
+	for i: int in range(bands):
+		var wy: float = 2.8 + float(i) * (height - 3.6) / float(bands)
+		root.add_child(make_part(strip, win_mat, Vector3(0.0, wy, 0.0)))
+	return root
+
+static func build_synthwave_sun() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var sun_mat: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.35, 0.55), Color(1.0, 0.28, 0.48), 2.0, 0.5, 0.0)
+	var halo_mat: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.55, 0.18), Color(1.0, 0.45, 0.12), 1.0, 0.8, 0.0)
+
+	var disc: CylinderMesh = CylinderMesh.new()
+	disc.top_radius = 22.0
+	disc.bottom_radius = 22.0
+	disc.height = 0.5
+	disc.radial_segments = 24
+	root.add_child(make_part(disc, sun_mat, Vector3(0.0, 14.0, -108.0), Vector3(90.0, 0.0, 0.0)))
+
+	var halo: CylinderMesh = CylinderMesh.new()
+	halo.top_radius = 30.0
+	halo.bottom_radius = 30.0
+	halo.height = 0.3
+	halo.radial_segments = 24
+	root.add_child(make_part(halo, halo_mat, Vector3(0.0, 14.0, -110.0), Vector3(90.0, 0.0, 0.0)))
+	return root

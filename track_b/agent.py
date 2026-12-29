@@ -258,8 +258,15 @@ _SANDBOX_PROJECT_GODOT = (
 )
 
 
+def _include_proc_kit(work_files: dict[str, str]) -> None:
+    """Includes the shared procedural 3D art kit inside the sandbox work dir when present."""
+    kit_path = OUT_DIR / "proc_kit.gd"
+    if kit_path.is_file():
+        work_files["proc_kit.gd"] = kit_path.read_text(encoding="utf-8")
+
+
 def _run_scene_runtime_check(scene_file: str) -> tuple[bool, str]:
-    """Runs the generated scene inside the locked-down Docker sandbox for 10 frames."""
+    """Runs the generated scene inside the locked-down Docker sandbox for 30 frames."""
     godot = check_godot.find_godot4()
     if godot is None:
         return False, "Godot 4.x not found"
@@ -268,6 +275,7 @@ def _run_scene_runtime_check(scene_file: str) -> tuple[bool, str]:
         "project.godot": _SANDBOX_PROJECT_GODOT,
         scene_file: scene_path.read_text(encoding="utf-8"),
     }
+    _include_proc_kit(work_files)
     gen_dir = OUT_DIR / "generated"
     if gen_dir.is_dir():
         for gd in gen_dir.glob("*.gd"):
@@ -308,6 +316,7 @@ def _check_gdscript_headless(script_rel: str) -> tuple[bool, str]:
         "project.godot": _SANDBOX_PROJECT_GODOT,
         script_rel: script_path.read_text(encoding="utf-8"),
     }
+    _include_proc_kit(work_files)
     returncode, combined = sandbox.run_godot_sandboxed(
         godot,
         work_files,
@@ -483,14 +492,14 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
 
         scene_file = _write_script_preview_scene(slug, script_rel, is_2d=is_2d)
         rt_ok, rt_diag = _run_scene_runtime_check(scene_file)
-        trace.append({"step": "tool:godot_runtime_10frames", "attempt": attempt, "passed": rt_ok})
+        trace.append({"step": "tool:godot_runtime_30frames", "attempt": attempt, "passed": rt_ok})
         if rt_ok:
             break
         last_err = rt_diag
         trace.append({"step": "debug:godot_runtime_error", "attempt": attempt, "error": rt_diag[:240]})
         current_prompt = (
             f"{base_instruction}\n\n"
-            f"Previous script passed syntax check but FAILED when ACTUALLY RUN in Godot 4.7 for 10 frames:\n{rt_diag}\n"
+            f"Previous script passed syntax check but FAILED when ACTUALLY RUN in Godot 4.7 for 30 frames:\n{rt_diag}\n"
             f"Fix EVERY runtime error (especially `!is_inside_tree()`, `BoxMesh` single surface, and null checks) "
             f"and return the complete corrected file:\n{final_code}"
         )
