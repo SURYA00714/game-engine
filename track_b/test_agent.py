@@ -21,6 +21,10 @@ class TestAgent(unittest.TestCase):
             ["gdscript_agent"],
         )
         self.assertEqual(
+            agent._decide_plan("Create a playable 3D Coin Collector game falling off the map", "auto"),
+            ["gdscript_agent"],
+        )
+        self.assertEqual(
             agent._decide_plan("create a goblin guard", "auto"),
             ["define_behavior", "create_entity"],
         )

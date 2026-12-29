@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="APGE Track B Demo"
-run/main_scene="res://create_a_polished_3d_scene.tscn"
+run/main_scene="res://create_a_fully_playable_scene.tscn"
 config/features=PackedStringArray("4.7")
 config/icon="res://icon.svg"
 

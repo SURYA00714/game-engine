@@ -197,15 +197,18 @@ def _decide_plan(prompt: str, mode: str) -> list[str]:
         "cyberpunk",
         "endless",
         "breakout",
+        "collector",
+        "controller",
+        "platform",
         "2d",
         "game",
     )
-    room_words = ("room", "level", "cave", "dungeon", "arena", "map", "maze", "bridge", "corridor")
+    room_words = ("room", "level", "cave", "dungeon", "arena", "maze", "bridge", "corridor")
     beh_words = ("guard", "enemy", "goblin", "patrol", "chase", "attack", "fsm", "ai", "boss")
     dlg_words = ("dialogue", "talk", "npc", "merchant", "scout", "say", "warn", "story")
     if mode == "auto" and any(w in low for w in game_words) and not any(w in low for w in room_words):
         return ["gdscript_agent"]
-    if any(w in low for w in room_words) or (
+    if any(w in low for w in room_words) or "map" in low or (
         any(w in low for w in beh_words) and any(w in low for w in dlg_words)
     ):
         return ["define_behavior", "create_entity", "place_level_layout", "define_dialogue"]
@@ -440,20 +443,31 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
     for attempt in range(max_debug_rounds):
         payload: dict[str, Any] = {
             "contents": [{"role": "user", "parts": [{"text": current_prompt}]}],
-            "generationConfig": {"temperature": 0.15},
+            "generationConfig": {"temperature": 0.15, "maxOutputTokens": 8192},
         }
         body: bytes = json.dumps(payload).encode("utf-8")
         raw_resp: dict[str, Any] | None = None
         for cand in gc.FALLBACK_MODELS:
             try:
-                raw_resp = gc._call_model(cand, api_key, body, 25.0)
+                raw_resp = gc._call_model(cand, api_key, body, 45.0)
                 break
             except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError):
                 continue
         if raw_resp is None:
             raise RuntimeError("All Gemini models unavailable for GDScript generation")
 
-        text: str = raw_resp["candidates"][0]["content"]["parts"][0]["text"]
+        cand0: dict[str, Any] = raw_resp["candidates"][0]
+        if cand0.get("finishReason") == "MAX_TOKENS":
+            last_err = "Output truncated at MAX_TOKENS"
+            trace.append({"step": "debug:truncated", "attempt": attempt, "error": last_err})
+            current_prompt = (
+                f"{base_instruction}\n\n"
+                "Previous output was truncated at MAX_TOKENS. Keep the script compact (<= 260 lines) "
+                "using helper functions so the entire file completes cleanly."
+            )
+            continue
+
+        text: str = cand0["content"]["parts"][0]["text"]
         try:
             final_code = _extract_gdscript(text)
         except ValueError as exc:
