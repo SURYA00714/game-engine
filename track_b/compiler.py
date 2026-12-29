@@ -69,6 +69,35 @@ def _rot_y_basis(yaw_deg: int) -> str:
     return f"Transform3D({c:.6f}, 0, {s:.6f}, 0, 1, 0, {-s:.6f}, 0, {c:.6f}"
 
 
+# Hard low-end hardware ceilings enforced by the compiler (overrides AI/schema input).
+MAX_LOW_END_DRAW_DISTANCE_M = 60.0
+MIN_LOW_END_DRAW_DISTANCE_M = 5.0
+FORCE_DISABLE_SHADOW_CASTERS = True
+ALLOWED_LOW_END_COLLISIONS = ("none", "box", "capsule", "static_grid")
+
+
+def clamp_low_end_optimization(entity_type: str, opt: dict[str, Any]) -> dict[str, Any]:
+    """Overrides optimization fields to enforce low-end hardware ceilings by construction."""
+    clamped_shadow = False if FORCE_DISABLE_SHADOW_CASTERS else bool(opt.get("shadow_caster", False))
+    raw_dist = float(opt.get("max_draw_distance_m", MAX_LOW_END_DRAW_DISTANCE_M))
+    clamped_dist = max(MIN_LOW_END_DRAW_DISTANCE_M, min(MAX_LOW_END_DRAW_DISTANCE_M, raw_dist))
+
+    lod_tier = str(opt.get("lod_tier", "lod1_standard"))
+    if entity_type != "player" and lod_tier == "lod0_hero":
+        lod_tier = "lod1_standard"
+
+    col_mode = str(opt.get("collision_mode", "box"))
+    if col_mode not in ALLOWED_LOW_END_COLLISIONS:
+        col_mode = "box"
+
+    return {
+        "lod_tier": lod_tier,
+        "collision_mode": col_mode,
+        "shadow_caster": clamped_shadow,
+        "max_draw_distance_m": clamped_dist,
+    }
+
+
 def compile_scene(
     entities: list[dict[str, Any]],
     behaviors: list[dict[str, Any]],
@@ -230,7 +259,7 @@ def compile_scene(
     shadow_casters = 0
     for idx, plc in enumerate(level_valid["placements"]):
         ent = entity_map[plc["entity_ref"]]
-        opt = ent["optimization"]
+        opt = clamp_low_end_optimization(ent["entity_type"], ent["optimization"])
         mesh_type, mesh_body = MESH_RESOURCES[ent["base_mesh"]]
         mesh_id = add_sub_resource(mesh_type, mesh_body)
         emat_id = entity_mat_ids.get(ent["entity_type"], entity_mat_ids["prop"])

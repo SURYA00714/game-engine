@@ -408,12 +408,18 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
     if not verify.get("passed", False):
         raise RuntimeError(f"Preview scene failed verification: {verify}")
 
-    shot: dict[str, Any] = _tool_capture_screenshot(scene_file)
+    # Security boundary (AGENTS.md Part 3 Item 3): `gdscript_agent` output is NEVER
+    # rendered by `capture_screenshot.gd` outside the Docker sandbox.
+    shot: dict[str, Any] = {
+        "screenshot_saved": False,
+        "path": "",
+        "reason": "gdscript_agent screenshots disabled outside sandbox (no xvfb+llvmpipe image yet)",
+    }
     trace.append(
         {
             "step": "tool:capture_screenshot",
-            "saved": shot.get("screenshot_saved", False),
-            "path": shot.get("path", ""),
+            "saved": False,
+            "reason": "skipped_unsandboxed_code_mode",
         }
     )
 

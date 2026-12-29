@@ -4,9 +4,9 @@
   "level_id": "cavern_chamber_01",
   "node_count": 117,
   "scene_file": "cavern_chamber_01.tscn",
-  "scene_sha256": "6956f325b3ee0d5fee0ac7c6cab029a5731d075654b50f6464116ef26af783c4",
+  "scene_sha256": "ef4971d9e03b09ac6f32064beba9c20e59e7d1999212ff07c90643eac011510a",
   "schema_version": 1,
   "script_refs_emitted": 0,
-  "shadow_caster_count": 1,
+  "shadow_caster_count": 0,
   "solid_tile_count": 36
 }

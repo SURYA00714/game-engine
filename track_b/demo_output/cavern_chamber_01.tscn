@@ -550,8 +550,8 @@ transform = Transform3D(1.000000, 0, 0.000000, 0, 1, 0, -0.000000, 0, 1.000000, 
 [node name="Mesh" type="MeshInstance3D" parent="Entities/enemy_goblin_guard_01_0"]
 mesh = SubResource("CapsuleMesh_18")
 material_override = SubResource("StandardMaterial3D_12")
-cast_shadow = 1
-visibility_range_end = 100.0
+cast_shadow = 0
+visibility_range_end = 60.0
 
 [node name="Collision" type="CollisionShape3D" parent="Entities/enemy_goblin_guard_01_0"]
 shape = SubResource("CapsuleShape3D_19")
