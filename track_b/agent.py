@@ -22,6 +22,7 @@ import check_godot
 import compiler
 import gemini_client as gc
 import sandbox
+import skills_loader
 import validator as tv
 
 TRACK_B = Path(__file__).resolve().parent
@@ -274,7 +275,7 @@ def _run_scene_runtime_check(scene_file: str) -> tuple[bool, str]:
     returncode, combined = sandbox.run_godot_sandboxed(
         godot,
         work_files,
-        ["--quit-after", "10", f"res://{scene_file}"],
+        ["--quit-after", "30", f"res://{scene_file}"],
         timeout_s=30.0,
     )
     bad_markers: tuple[str, ...] = (
@@ -398,26 +399,24 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
     script_path: Path = OUT_DIR / script_rel
 
     trace: list[dict[str, Any]] = [
-        {"step": "plan", "tools": ["generate_gdscript", "check_only", "runtime_10frames", "self_debug"], "is_2d": is_2d}
+        {
+            "step": "plan",
+            "tools": [
+                "load_skill_pack",
+                "generate_gdscript",
+                "quality_lint",
+                "check_only",
+                "runtime_30frames",
+                "self_debug",
+            ],
+            "is_2d": is_2d,
+        }
     ]
+    skill_rules: str = skills_loader.load_skill_pack(is_2d)
     base_instruction: str = (
         "You are a senior Godot 4.7 GDScript game engineer.\n"
-        f"Write ONE complete, polished, self-contained GDScript file extending {root_type}.\n"
-        "STRICT QUALITY & SYNTAX RULES:\n"
-        "- Follow godot-gdscript-patterns: NO ':=' type inference anywhere; declare every variable, "
-        "constant, parameter, and return type explicitly.\n"
-        "- Use TAB indentation only (never mix spaces and tabs).\n"
-        "- Always call `.new()` when instantiating nodes/resources (e.g. `ColorRect.new()`).\n"
-        "- Use typed array literals like `var items: Array[Node2D] = []` (never `= Array()`).\n"
-        "- NEVER call `global_position`, `global_transform`, or `look_at()` BEFORE `add_child()`.\n"
-        "- `BoxMesh` has ONLY 1 surface (surface 0), NOT 6 surfaces. Use child sticker meshes for multi-colored faces.\n"
-        "- For 2D games: use explicit `z_index` layers (`sky -> bg -> gameplay -> ground -> player`) and put HUD/overlays inside a `CanvasLayer`.\n"
-        "- For playable games: include Start overlay, Score/Best HUD with bold outlined Labels, Game Over overlay, and instant `R`/`Space` restart.\n"
-        "- Use `physical_keycode` (`KEY_SPACE`, `KEY_UP`, `KEY_W`, `KEY_R`, etc.) and show controls right in the HUD.\n"
-        "- Visual polish: multi-band sky/background, distinct foreground/background contrast, highlights/shading, smooth motion/tilt/animation.\n"
-        "- For 3D games: do NOT spawn a duplicate Camera3D or DirectionalLight3D at root because the preview scene already provides them (unless building custom orbit camera).\n"
-        "- Never use OS.execute, HTTPRequest, DirAccess, FileAccess, Expression, or ClassDB.\n"
-        "- Output ONLY raw GDScript code starting with `extends " + root_type + "` (no markdown explanation, no JSON).\n\n"
+        f"Write ONE complete, polished, self-contained GDScript file extending {root_type}.\n\n"
+        f"{skill_rules}\n\n"
         f"Task: {prompt}"
     )
     current_prompt: str = base_instruction
@@ -448,6 +447,25 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
             last_err = str(exc)
             trace.append({"step": "debug:safety_or_format", "attempt": attempt, "error": last_err})
             current_prompt = f"{base_instruction}\n\nPrevious output rejected: {last_err}. Fix strictly."
+            continue
+
+        lint_errors, lint_warnings = skills_loader.lint_gdscript_quality(final_code, is_2d)
+        trace.append(
+            {
+                "step": "tool:quality_lint",
+                "attempt": attempt,
+                "errors": len(lint_errors),
+                "warnings": lint_warnings,
+            }
+        )
+        if lint_errors:
+            last_err = "; ".join(lint_errors[:8])
+            trace.append({"step": "debug:quality_lint", "attempt": attempt, "error": last_err[:240]})
+            current_prompt = (
+                f"{base_instruction}\n\n"
+                f"Previous script failed static quality lint:\n{last_err}\n"
+                f"Fix EVERY violation and return the complete corrected file:\n{final_code}"
+            )
             continue
 
         script_path.write_text(final_code, encoding="utf-8")
