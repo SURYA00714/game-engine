@@ -1,12 +1,12 @@
 {
-  "data_file": "cavern_chamber_01.data.json",
+  "data_file": "player_runner_001_view.data.json",
   "entity_count": 1,
-  "level_id": "cavern_chamber_01",
-  "node_count": 117,
-  "scene_file": "cavern_chamber_01.tscn",
-  "scene_sha256": "ef4971d9e03b09ac6f32064beba9c20e59e7d1999212ff07c90643eac011510a",
+  "level_id": "player_runner_001_view",
+  "node_count": 57,
+  "scene_file": "player_runner_001_view.tscn",
+  "scene_sha256": "67b1e571458cb1584cafe6d872976f5791efbce36ccb5425194d61edab38a102",
   "schema_version": 1,
   "script_refs_emitted": 0,
   "shadow_caster_count": 0,
-  "solid_tile_count": 36
+  "solid_tile_count": 16
 }

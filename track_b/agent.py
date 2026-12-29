@@ -150,6 +150,26 @@ def _build_placeholder_dialogue(entity_name: str) -> dict[str, Any]:
     }
 
 
+def _is_2d_prompt(prompt: str) -> bool:
+    low = prompt.lower()
+    if "3d" in low:
+        return False
+    two_d_words = (
+        "2d",
+        "flappy",
+        "snake",
+        "pong",
+        "tetris",
+        "breakout",
+        "asteroids",
+        "platformer",
+        "space invader",
+        "side-scroll",
+        "side scroll",
+    )
+    return any(w in low for w in two_d_words)
+
+
 def _decide_plan(prompt: str, mode: str) -> list[str]:
     """Determines the exact ordered tool plan for this prompt."""
     if mode == "gdscript_agent":
@@ -157,9 +177,33 @@ def _decide_plan(prompt: str, mode: str) -> list[str]:
     if mode in ("create_entity", "define_behavior", "place_level_layout", "define_dialogue"):
         return [mode]
     low = prompt.lower()
+    # Any distinct arcade/genre game prompt routes to `gdscript_agent` so it builds a
+    # real game instead of dropping a blue capsule onto the fixed 4x4 showcase room.
+    game_words = (
+        "runner",
+        "flappy",
+        "racing",
+        "car",
+        "shooter",
+        "platformer",
+        "snake",
+        "tetris",
+        "pong",
+        "puzzle",
+        "rubik",
+        "cube",
+        "arcade",
+        "cyberpunk",
+        "endless",
+        "breakout",
+        "2d",
+        "game",
+    )
     room_words = ("room", "level", "cave", "dungeon", "arena", "map", "maze", "bridge", "corridor")
     beh_words = ("guard", "enemy", "goblin", "patrol", "chase", "attack", "fsm", "ai", "boss")
     dlg_words = ("dialogue", "talk", "npc", "merchant", "scout", "say", "warn", "story")
+    if mode == "auto" and any(w in low for w in game_words) and not any(w in low for w in room_words):
+        return ["gdscript_agent"]
     if any(w in low for w in room_words) or (
         any(w in low for w in beh_words) and any(w in low for w in dlg_words)
     ):
@@ -285,28 +329,53 @@ def _slug_from_prompt(prompt: str) -> str:
     return slug[:28]
 
 
-def _write_script_preview_scene(slug: str, script_rel: str) -> str:
+def _set_main_scene(scene_file: str) -> None:
+    """Updates `run/main_scene` in `project.godot` so pressing F5 launches the newest game."""
+    proj_path: Path = OUT_DIR / "project.godot"
+    if not proj_path.is_file():
+        return
+    lines: list[str] = proj_path.read_text(encoding="utf-8").splitlines()
+    replaced: bool = False
+    for i, line in enumerate(lines):
+        if line.startswith("run/main_scene="):
+            lines[i] = f'run/main_scene="res://{scene_file}"'
+            replaced = True
+            break
+    if not replaced:
+        lines.append(f'run/main_scene="res://{scene_file}"')
+    proj_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _write_script_preview_scene(slug: str, script_rel: str, is_2d: bool = False) -> str:
     scene_name: str = f"{slug}_scene.tscn"
-    tscn: str = (
-        "[gd_scene load_steps=3 format=3]\n\n"
-        f'[ext_resource type="Script" path="res://{script_rel}" id="1_ai"]\n\n'
-        '[sub_resource type="Environment" id="Environment_1"]\n'
-        "background_mode = 1\n"
-        "background_color = Color(0.06, 0.08, 0.12, 1)\n"
-        "ambient_light_source = 2\n"
-        "ambient_light_color = Color(0.6, 0.65, 0.78, 1)\n"
-        "ambient_light_energy = 0.8\n\n"
-        f'[node name="{slug}" type="Node3D"]\n'
-        'script = ExtResource("1_ai")\n\n'
-        '[node name="WorldEnvironment" type="WorldEnvironment" parent="."]\n'
-        'environment = SubResource("Environment_1")\n\n'
-        '[node name="SunLight" type="DirectionalLight3D" parent="."]\n'
-        "transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 6, 4)\n"
-        "light_energy = 1.4\n\n"
-        '[node name="Camera3D" type="Camera3D" parent="."]\n'
-        "transform = Transform3D(1, 0, 0, 0, 0.906308, 0.422618, 0, -0.422618, 0.906308, 0, 2.2, 5.2)\n"
-        "current = true\n"
-    )
+    if is_2d:
+        tscn: str = (
+            "[gd_scene load_steps=2 format=3]\n\n"
+            f'[ext_resource type="Script" path="res://{script_rel}" id="1_ai"]\n\n'
+            f'[node name="{slug}" type="Node2D"]\n'
+            'script = ExtResource("1_ai")\n'
+        )
+    else:
+        tscn = (
+            "[gd_scene load_steps=3 format=3]\n\n"
+            f'[ext_resource type="Script" path="res://{script_rel}" id="1_ai"]\n\n'
+            '[sub_resource type="Environment" id="Environment_1"]\n'
+            "background_mode = 1\n"
+            "background_color = Color(0.06, 0.08, 0.12, 1)\n"
+            "ambient_light_source = 2\n"
+            "ambient_light_color = Color(0.6, 0.65, 0.78, 1)\n"
+            "ambient_light_energy = 0.8\n\n"
+            f'[node name="{slug}" type="Node3D"]\n'
+            'script = ExtResource("1_ai")\n\n'
+            '[node name="WorldEnvironment" type="WorldEnvironment" parent="."]\n'
+            'environment = SubResource("Environment_1")\n\n'
+            '[node name="SunLight" type="DirectionalLight3D" parent="."]\n'
+            "transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 6, 4)\n"
+            "light_energy = 1.4\n\n"
+            '[node name="Camera3D" type="Camera3D" parent="."]\n'
+            "transform = Transform3D(1, 0, 0, 0, 0.906308, 0.422618, 0, -0.422618, 0.906308, 0, 2.2, 5.2)\n"
+            "current = true\n"
+        )
     (OUT_DIR / scene_name).write_text(tscn, encoding="utf-8")
     return scene_name
 
@@ -321,27 +390,34 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
         raise RuntimeError("GEMINI_API_KEY is not set in env or .env")
 
     slug: str = _slug_from_prompt(prompt)
+    is_2d: bool = _is_2d_prompt(prompt)
+    root_type: str = "Node2D" if is_2d else "Node3D"
     gen_dir: Path = OUT_DIR / "generated"
     gen_dir.mkdir(parents=True, exist_ok=True)
     script_rel: str = f"generated/{slug}.gd"
     script_path: Path = OUT_DIR / script_rel
 
-    trace: list[dict[str, Any]] = [{"step": "plan", "tools": ["generate_gdscript", "check_only", "self_debug"]}]
+    trace: list[dict[str, Any]] = [
+        {"step": "plan", "tools": ["generate_gdscript", "check_only", "runtime_10frames", "self_debug"], "is_2d": is_2d}
+    ]
     base_instruction: str = (
-        "You are a senior Godot 4.7 GDScript engineer.\n"
-        "Write ONE complete, self-contained GDScript file extending Node3D.\n"
-        "STRICT RULES:\n"
+        "You are a senior Godot 4.7 GDScript game engineer.\n"
+        f"Write ONE complete, polished, self-contained GDScript file extending {root_type}.\n"
+        "STRICT QUALITY & SYNTAX RULES:\n"
         "- Follow godot-gdscript-patterns: NO ':=' type inference anywhere; declare every variable, "
         "constant, parameter, and return type explicitly.\n"
         "- Use TAB indentation only (never mix spaces and tabs).\n"
-        "- Use typed array literals like `var items: Array[MeshInstance3D] = []` (never `= Array()`).\n"
-        "- NEVER call `global_position`, `global_transform`, or `look_at()` BEFORE `add_child()` — "
-        "use local `position` / `transform.origin` before adding to the tree, or call `look_at()` AFTER `add_child()`.\n"
-        "- `BoxMesh` has ONLY 1 surface (surface 0), NOT 6 surfaces. For multi-colored cubes (like a Rubik's cube), "
-        "create 6 small child sticker `MeshInstance3D` meshes per cubelet.\n"
-        "- Do NOT spawn a duplicate Camera3D or DirectionalLight3D at root because the preview scene already provides them.\n"
-        "- Never use OS.execute, HTTPRequest, or destructive file APIs.\n"
-        "- Output ONLY raw GDScript code (no markdown explanation, no JSON).\n\n"
+        "- Always call `.new()` when instantiating nodes/resources (e.g. `ColorRect.new()`).\n"
+        "- Use typed array literals like `var items: Array[Node2D] = []` (never `= Array()`).\n"
+        "- NEVER call `global_position`, `global_transform`, or `look_at()` BEFORE `add_child()`.\n"
+        "- `BoxMesh` has ONLY 1 surface (surface 0), NOT 6 surfaces. Use child sticker meshes for multi-colored faces.\n"
+        "- For 2D games: use explicit `z_index` layers (`sky -> bg -> gameplay -> ground -> player`) and put HUD/overlays inside a `CanvasLayer`.\n"
+        "- For playable games: include Start overlay, Score/Best HUD with bold outlined Labels, Game Over overlay, and instant `R`/`Space` restart.\n"
+        "- Use `physical_keycode` (`KEY_SPACE`, `KEY_UP`, `KEY_W`, `KEY_R`, etc.) and show controls right in the HUD.\n"
+        "- Visual polish: multi-band sky/background, distinct foreground/background contrast, highlights/shading, smooth motion/tilt/animation.\n"
+        "- For 3D games: do NOT spawn a duplicate Camera3D or DirectionalLight3D at root because the preview scene already provides them (unless building custom orbit camera).\n"
+        "- Never use OS.execute, HTTPRequest, DirAccess, FileAccess, Expression, or ClassDB.\n"
+        "- Output ONLY raw GDScript code starting with `extends " + root_type + "` (no markdown explanation, no JSON).\n\n"
         f"Task: {prompt}"
     )
     current_prompt: str = base_instruction
@@ -387,7 +463,7 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
             )
             continue
 
-        scene_file = _write_script_preview_scene(slug, script_rel)
+        scene_file = _write_script_preview_scene(slug, script_rel, is_2d=is_2d)
         rt_ok, rt_diag = _run_scene_runtime_check(scene_file)
         trace.append({"step": "tool:godot_runtime_10frames", "attempt": attempt, "passed": rt_ok})
         if rt_ok:
@@ -407,6 +483,7 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
     trace.append({"step": "tool:verify_scene", "scene": scene_file, "passed": verify.get("passed")})
     if not verify.get("passed", False):
         raise RuntimeError(f"Preview scene failed verification: {verify}")
+    _set_main_scene(scene_file)
 
     # Security boundary (AGENTS.md Part 3 Item 3): `gdscript_agent` output is NEVER
     # rendered by `capture_screenshot.gd` outside the Docker sandbox.
@@ -454,6 +531,8 @@ def run_agent(prompt: str, mode: str = "auto", max_debug_rounds: int = 2) -> dic
         return run_gdscript_agent(prompt)
     t0 = time.monotonic()
     plan = _decide_plan(prompt, mode)
+    if plan == ["gdscript_agent"]:
+        return run_gdscript_agent(prompt)
     trace: list[dict[str, Any]] = [{"step": "plan", "tools": plan}]
 
     entity: dict[str, Any] | None = None
