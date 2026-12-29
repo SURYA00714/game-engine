@@ -66,6 +66,10 @@ python3 benchmarks/run_benchmark.py --cases cave_baseline --repeats 3 --profile 
 
 ## Track B — Schema-Driven Godot 4 Platform
 
+> **Security & Safety Note (Code Mode vs. Schema Mode):**
+> - **Schema Mode (`auto` / `full_scene`)** is the **default and preferred path** — AI fills strict bounded JSON schemas, and our deterministic compiler emits zero AI-written code.
+> - **Code Mode (`gdscript_agent`)** is an **accepted exception** that lets the LLM write GDScript directly. It is **NOT equivalent in safety** to Schema Mode. Headless verification runs inside a fail-closed Docker sandbox (`track_b/sandbox.py`: `--network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --memory=512m --pids-limit=64`), plus a substring pre-filter (defense-in-depth only, not a sandbox).
+
 - [x] **Step 1:** Strict bounded v1 JSON Schemas (`create_entity`, `define_behavior`, `place_level_layout`, `define_dialogue`), pure-stdlib validator with cross-field checks, and reference fixtures (`track_b/`)
 - [x] **Step 2:** Deterministic compiler (`track_b/compiler.py`: validated JSON → Godot 4 `format=3` `.tscn` + static data, zero generated code)
 - [x] **Step 3:** Headless verification script & test suite (`track_b/godot_verify.gd`, `track_b/test_compiler.py`) — *auto-runs `godot4 --headless` once Godot 4.x is installed*

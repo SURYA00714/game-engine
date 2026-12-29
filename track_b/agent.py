@@ -21,12 +21,52 @@ from typing import Any
 import check_godot
 import compiler
 import gemini_client as gc
+import sandbox
 import validator as tv
 
 TRACK_B = Path(__file__).resolve().parent
 OUT_DIR = TRACK_B / "demo_output"
 VERIFY_GD = TRACK_B / "godot_verify.gd"
+SCREENSHOT_GD = TRACK_B / "capture_screenshot.gd"
 LOG_PATH = OUT_DIR / "training_log.jsonl"
+
+
+def _tool_capture_screenshot(scene_file: str) -> dict[str, Any]:
+    """Captures one real GPU-rendered PNG screenshot of `scene_file` via Godot 4.7.2."""
+    godot = check_godot.find_godot4()
+    if godot is None:
+        return {"screenshot_saved": False, "error": "Godot 4.x not found"}
+    out_png = OUT_DIR / f"{Path(scene_file).stem}.png"
+    try:
+        proc = subprocess.run(
+            [
+                str(godot),
+                "--path",
+                str(OUT_DIR),
+                "--rendering-driver",
+                "vulkan",
+                "--script",
+                str(SCREENSHOT_GD),
+                "--",
+                f"res://{scene_file}",
+                str(out_png),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+            shell=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"screenshot_saved": False, "error": str(exc)}
+    for line in reversed(proc.stdout.splitlines()):
+        line = line.strip()
+        if line.startswith("{") and line.endswith("}"):
+            try:
+                return json.loads(line)
+            except json.JSONDecodeError:
+                pass
+    return {"screenshot_saved": False, "exit_code": proc.returncode}
 
 
 def _tool_verify_scene(scene_file: str) -> dict[str, Any]:
@@ -133,11 +173,18 @@ _GDSCRIPT_FORBIDDEN = (
     "OS.execute",
     "OS.create_process",
     "OS.kill",
-    "DirAccess.remove_absolute",
+    "DirAccess",
     "FileAccess.WRITE",
     "HTTPRequest",
     "HTTPClient",
     "StreamPeer",
+    "TCPServer",
+    "PacketPeer",
+    "WebSocket",
+    "Expression",
+    "ClassDB",
+    "JavaScriptBridge",
+    "Engine.get_singleton",
 )
 
 
@@ -160,29 +207,32 @@ def _extract_gdscript(raw_text: str) -> str:
     return text + "\n"
 
 
+_SANDBOX_PROJECT_GODOT = (
+    'config_version=5\n\n[application]\nconfig/name="APGE Sandbox"\n'
+    'config/features=PackedStringArray("4.7")\n'
+)
+
+
 def _run_scene_runtime_check(scene_file: str) -> tuple[bool, str]:
-    """Actually runs the generated scene headless for 10 frames to catch runtime errors
-    (such as `!is_inside_tree()`, invalid surface index, null derefs, etc.)."""
+    """Runs the generated scene inside the locked-down Docker sandbox for 10 frames."""
     godot = check_godot.find_godot4()
     if godot is None:
         return False, "Godot 4.x not found"
-    proc = subprocess.run(
-        [
-            str(godot),
-            "--headless",
-            "--path",
-            str(OUT_DIR),
-            "--quit-after",
-            "10",
-            f"res://{scene_file}",
-        ],
-        capture_output=True,
-        text=True,
-        timeout=25,
-        check=False,
-        shell=False,
+    scene_path = OUT_DIR / scene_file
+    work_files: dict[str, str] = {
+        "project.godot": _SANDBOX_PROJECT_GODOT,
+        scene_file: scene_path.read_text(encoding="utf-8"),
+    }
+    gen_dir = OUT_DIR / "generated"
+    if gen_dir.is_dir():
+        for gd in gen_dir.glob("*.gd"):
+            work_files[f"generated/{gd.name}"] = gd.read_text(encoding="utf-8")
+    returncode, combined = sandbox.run_godot_sandboxed(
+        godot,
+        work_files,
+        ["--quit-after", "10", f"res://{scene_file}"],
+        timeout_s=30.0,
     )
-    combined: str = (proc.stdout + "\n" + proc.stderr).strip()
     bad_markers: tuple[str, ...] = (
         "SCRIPT ERROR",
         "Parse Error",
@@ -191,8 +241,7 @@ def _run_scene_runtime_check(scene_file: str) -> tuple[bool, str]:
         "out of bounds",
     )
     lines: list[str] = [ln for ln in combined.splitlines() if any(m in ln for m in bad_markers)]
-    has_err: bool = proc.returncode != 0 or bool(lines)
-    # Deduplicate spammy identical lines so Gemini gets a clean, compact error report.
+    has_err: bool = returncode != 0 or bool(lines)
     unique: list[str] = []
     seen: set[str] = set()
     for ln in lines:
@@ -205,28 +254,23 @@ def _run_scene_runtime_check(scene_file: str) -> tuple[bool, str]:
 
 
 def _check_gdscript_headless(script_rel: str) -> tuple[bool, str]:
+    """Runs `--check-only` inside the locked-down Docker sandbox (never on host)."""
     godot = check_godot.find_godot4()
     if godot is None:
         return False, "Godot 4.x not found"
-    proc = subprocess.run(
-        [
-            str(godot),
-            "--headless",
-            "--path",
-            str(OUT_DIR),
-            "--check-only",
-            "--script",
-            f"res://{script_rel}",
-        ],
-        capture_output=True,
-        text=True,
-        timeout=25,
-        check=False,
-        shell=False,
+    script_path = OUT_DIR / script_rel
+    work_files: dict[str, str] = {
+        "project.godot": _SANDBOX_PROJECT_GODOT,
+        script_rel: script_path.read_text(encoding="utf-8"),
+    }
+    returncode, combined = sandbox.run_godot_sandboxed(
+        godot,
+        work_files,
+        ["--check-only", "--script", f"res://{script_rel}"],
+        timeout_s=30.0,
     )
-    combined: str = (proc.stdout + "\n" + proc.stderr).strip()
     has_err: bool = (
-        proc.returncode != 0
+        returncode != 0
         or "SCRIPT ERROR" in combined
         or "Parse Error" in combined
         or "ERROR:" in combined
@@ -364,6 +408,15 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
     if not verify.get("passed", False):
         raise RuntimeError(f"Preview scene failed verification: {verify}")
 
+    shot: dict[str, Any] = _tool_capture_screenshot(scene_file)
+    trace.append(
+        {
+            "step": "tool:capture_screenshot",
+            "saved": shot.get("screenshot_saved", False),
+            "path": shot.get("path", ""),
+        }
+    )
+
     elapsed_ms: float = round((time.monotonic() - t0) * 1000.0, 1)
     return {
         "ok": True,
@@ -372,13 +425,20 @@ def run_gdscript_agent(prompt: str, max_debug_rounds: int = 3) -> dict[str, Any]
         "metrics": {
             "godot_passed": True,
             "script_file": script_rel,
+            "screenshot_saved": shot.get("screenshot_saved", False),
+            "screenshot_path": shot.get("path", ""),
             "node_count": verify.get("node_count", 0),
             "null_refs": verify.get("null_refs", 0),
             "collision_errors": verify.get("collision_errors", 0),
             "latency_ms": elapsed_ms,
         },
         "trace": trace,
-        "output": {"script_path": script_rel, "scene_file": scene_file, "code": final_code},
+        "output": {
+            "script_path": script_rel,
+            "scene_file": scene_file,
+            "screenshot": shot,
+            "code": final_code,
+        },
     }
 
 
@@ -498,6 +558,15 @@ def run_agent(prompt: str, mode: str = "auto", max_debug_rounds: int = 2) -> dic
         # Self-repair: fall back to clean showcase stage and retry verify.
         level = _build_showcase_level(entity["entity_id"])
 
+    shot: dict[str, Any] = _tool_capture_screenshot(manifest["scene_file"])
+    trace.append(
+        {
+            "step": "tool:capture_screenshot",
+            "saved": shot.get("screenshot_saved", False),
+            "path": shot.get("path", ""),
+        }
+    )
+
     elapsed_ms = round((time.monotonic() - t0) * 1000.0, 1)
     return {
         "ok": True,
@@ -508,6 +577,8 @@ def run_agent(prompt: str, mode: str = "auto", max_debug_rounds: int = 2) -> dic
         "scene_file": manifest["scene_file"],
         "metrics": {
             "godot_passed": verify.get("passed", False),
+            "screenshot_saved": shot.get("screenshot_saved", False),
+            "screenshot_path": shot.get("path", ""),
             "node_count": verify.get("node_count", manifest["node_count"]),
             "null_refs": verify.get("null_refs", -1),
             "collision_errors": verify.get("collision_errors", -1),
@@ -525,5 +596,6 @@ def run_agent(prompt: str, mode: str = "auto", max_debug_rounds: int = 2) -> dic
             "level": level,
             "dialogue": dialogue,
             "godot_verify": verify,
+            "screenshot": shot,
         },
     }

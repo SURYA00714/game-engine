@@ -1,0 +1,135 @@
+{
+  "behaviors": {
+    "goblin_guard_behavior": {
+      "behavior_id": "goblin_guard_behavior",
+      "initial_state": "patrol_state",
+      "schema_version": 1,
+      "states": [
+        {
+          "action": "patrol",
+          "max_duration_s": 60.0,
+          "state_id": "patrol_state"
+        },
+        {
+          "action": "chase",
+          "max_duration_s": 30.0,
+          "state_id": "chase_state"
+        },
+        {
+          "action": "attack",
+          "max_duration_s": 15.0,
+          "state_id": "attack_state"
+        },
+        {
+          "action": "flee",
+          "max_duration_s": 20.0,
+          "state_id": "flee_state"
+        },
+        {
+          "action": "dead",
+          "max_duration_s": 0.0,
+          "state_id": "dead_state"
+        }
+      ],
+      "transitions": [
+        {
+          "from_state": "patrol_state",
+          "threshold": 5.0,
+          "to_state": "chase_state",
+          "trigger": "player_in_range"
+        },
+        {
+          "from_state": "chase_state",
+          "threshold": 1.5,
+          "to_state": "attack_state",
+          "trigger": "player_in_range"
+        },
+        {
+          "from_state": "chase_state",
+          "threshold": 8.0,
+          "to_state": "patrol_state",
+          "trigger": "player_out_of_range"
+        },
+        {
+          "from_state": "attack_state",
+          "threshold": 20.0,
+          "to_state": "flee_state",
+          "trigger": "health_below"
+        },
+        {
+          "from_state": "patrol_state",
+          "threshold": 0.0,
+          "to_state": "dead_state",
+          "trigger": "health_zero"
+        },
+        {
+          "from_state": "chase_state",
+          "threshold": 0.0,
+          "to_state": "dead_state",
+          "trigger": "health_zero"
+        },
+        {
+          "from_state": "attack_state",
+          "threshold": 0.0,
+          "to_state": "dead_state",
+          "trigger": "health_zero"
+        },
+        {
+          "from_state": "flee_state",
+          "threshold": 0.0,
+          "to_state": "dead_state",
+          "trigger": "health_zero"
+        }
+      ]
+    }
+  },
+  "dialogues": {
+    "miner_warning_01": {
+      "dialogue_id": "miner_warning_01",
+      "entry_line_id": "line_1",
+      "lines": [
+        {
+          "choices": [
+            {
+              "label": "Thanks for the warning. I will be careful.",
+              "next_line_id": "line_2"
+            }
+          ],
+          "line_id": "line_1",
+          "speaker": "Miner",
+          "text": "Halt, traveler! There is a patrolling goblin guard deeper in this cavern chamber."
+        },
+        {
+          "choices": [],
+          "line_id": "line_2",
+          "speaker": "Miner",
+          "text": "Stay on the rock floor corridors and watch your step near the exit tile."
+        }
+      ],
+      "schema_version": 1
+    }
+  },
+  "entities": {
+    "enemy_goblin_guard_01": {
+      "base_mesh": "capsule",
+      "behavior_ref": "goblin_guard_behavior",
+      "entity_id": "enemy_goblin_guard_01",
+      "entity_type": "enemy",
+      "name": "Goblin Guard",
+      "optimization": {
+        "collision_mode": "capsule",
+        "lod_tier": "lod1_standard",
+        "max_draw_distance_m": 100.0,
+        "shadow_caster": true
+      },
+      "schema_version": 1,
+      "stats": {
+        "max_health": 80,
+        "move_speed": 3.5,
+        "radius": 0.6
+      }
+    }
+  },
+  "level_id": "cavern_chamber_01",
+  "schema_version": 1
+}

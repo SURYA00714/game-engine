@@ -29,6 +29,7 @@ benchmarks/results/*.ppm
 # Local Godot binary & scratch projects
 /godot/
 **/.godot/
+**/*.uid
 
 # IDE / OS
 .vscode/
