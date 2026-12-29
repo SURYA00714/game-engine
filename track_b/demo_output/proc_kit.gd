@@ -23,9 +23,31 @@ static func make_part(mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3 
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
+static func make_shader_mat(shader_path: String, params: Dictionary, fallback: Material) -> Material:
+	if not ResourceLoader.exists(shader_path):
+		return fallback
+	var sh: Shader = load(shader_path) as Shader
+	if sh == null:
+		return fallback
+	var smat: ShaderMaterial = ShaderMaterial.new()
+	smat.shader = sh
+	for key: String in params.keys():
+		smat.set_shader_parameter(key, params[key])
+	return smat
+
 static func build_hover_craft() -> Node3D:
 	var root: Node3D = Node3D.new()
-	var hull_mat: StandardMaterial3D = make_emissive_mat(Color(0.11, 0.13, 0.19), Color.BLACK, 0.0, 0.28, 0.72)
+	var hull_fallback: StandardMaterial3D = make_emissive_mat(Color(0.11, 0.13, 0.19), Color.BLACK, 0.0, 0.28, 0.72)
+	var hull_mat: Material = make_shader_mat(
+		"res://shaders/fresnel_rim.gdshader",
+		{
+			"base_color": Color(0.09, 0.11, 0.18),
+			"rim_color": Color(0.0, 0.9, 1.0),
+			"rim_power": 2.4,
+			"rim_intensity": 2.0,
+		},
+		hull_fallback
+	)
 	var trim_mat: StandardMaterial3D = make_emissive_mat(Color(0.0, 0.85, 1.0), Color(0.0, 0.88, 1.0), 2.4, 0.2, 0.1)
 	var accent_mat: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.12, 0.58), Color(1.0, 0.12, 0.58), 2.2, 0.2, 0.1)
 	var canopy_mat: StandardMaterial3D = make_emissive_mat(Color(0.06, 0.18, 0.28), Color(0.0, 0.55, 0.9), 0.75, 0.08, 0.9)
@@ -118,7 +140,17 @@ static func build_laser_barrier() -> Node3D:
 
 static func build_energy_orb() -> Node3D:
 	var root: Node3D = Node3D.new()
-	var core_mat: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.86, 0.18), Color(1.0, 0.78, 0.08), 3.5, 0.1, 0.3)
+	var core_fallback: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.86, 0.18), Color(1.0, 0.78, 0.08), 3.5, 0.1, 0.3)
+	var core_mat: Material = make_shader_mat(
+		"res://shaders/energy_orb.gdshader",
+		{
+			"core_color": Color(1.0, 0.86, 0.15),
+			"edge_color": Color(0.15, 0.95, 1.0),
+			"pulse_speed": 5.0,
+			"intensity": 2.2,
+		},
+		core_fallback
+	)
 	var ring_mat: StandardMaterial3D = make_emissive_mat(Color(0.2, 0.95, 1.0), Color(0.1, 0.9, 1.0), 2.5, 0.15, 0.2)
 
 	var sphere: SphereMesh = SphereMesh.new()
@@ -155,20 +187,17 @@ static func build_city_tower(width: float, height: float, depth: float, win_colo
 
 static func build_synthwave_sun() -> Node3D:
 	var root: Node3D = Node3D.new()
-	var sun_mat: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.35, 0.55), Color(1.0, 0.28, 0.48), 2.0, 0.5, 0.0)
-	var halo_mat: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.55, 0.18), Color(1.0, 0.45, 0.12), 1.0, 0.8, 0.0)
-
-	var disc: CylinderMesh = CylinderMesh.new()
-	disc.top_radius = 22.0
-	disc.bottom_radius = 22.0
-	disc.height = 0.5
-	disc.radial_segments = 24
-	root.add_child(make_part(disc, sun_mat, Vector3(0.0, 14.0, -108.0), Vector3(90.0, 0.0, 0.0)))
-
-	var halo: CylinderMesh = CylinderMesh.new()
-	halo.top_radius = 30.0
-	halo.bottom_radius = 30.0
-	halo.height = 0.3
-	halo.radial_segments = 24
-	root.add_child(make_part(halo, halo_mat, Vector3(0.0, 14.0, -110.0), Vector3(90.0, 0.0, 0.0)))
+	var sun_fallback: StandardMaterial3D = make_emissive_mat(Color(1.0, 0.35, 0.55), Color(1.0, 0.28, 0.48), 2.0, 0.5, 0.0)
+	var sun_mat: Material = make_shader_mat(
+		"res://shaders/synthwave_sun.gdshader",
+		{
+			"top_color": Color(1.0, 0.84, 0.20),
+			"bottom_color": Color(1.0, 0.12, 0.48),
+			"band_count": 7.0,
+		},
+		sun_fallback
+	)
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2(46.0, 46.0)
+	root.add_child(make_part(quad, sun_mat, Vector3(0.0, 15.0, -108.0)))
 	return root

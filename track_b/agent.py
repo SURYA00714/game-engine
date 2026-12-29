@@ -259,10 +259,14 @@ _SANDBOX_PROJECT_GODOT = (
 
 
 def _include_proc_kit(work_files: dict[str, str]) -> None:
-    """Includes the shared procedural 3D art kit inside the sandbox work dir when present."""
+    """Includes the shared procedural 3D art kit and MIT shader pack inside the sandbox."""
     kit_path = OUT_DIR / "proc_kit.gd"
     if kit_path.is_file():
         work_files["proc_kit.gd"] = kit_path.read_text(encoding="utf-8")
+    shader_dir = OUT_DIR / "shaders"
+    if shader_dir.is_dir():
+        for sh in shader_dir.glob("*.gdshader"):
+            work_files[f"shaders/{sh.name}"] = sh.read_text(encoding="utf-8")
 
 
 def _run_scene_runtime_check(scene_file: str) -> tuple[bool, str]:
