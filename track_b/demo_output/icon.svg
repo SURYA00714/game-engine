@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#0b1020"/>
+  <rect x="6" y="6" width="116" height="116" rx="20" fill="none" stroke="#00e5ff" stroke-width="4"/>
+  <polygon points="64,22 102,44 102,84 64,106 26,84 26,44" fill="#131c36" stroke="#ff2a85" stroke-width="4"/>
+  <text x="64" y="73" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="30" fill="#00e5ff">APGE</text>
+</svg>

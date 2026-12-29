@@ -28,7 +28,7 @@ func _enter_tree() -> void:
 	_dock.custom_minimum_size = Vector2(260, 0)
 
 	var title := Label.new()
-	title.text = "APGE AI Studio (Schema-Driven)"
+	title.text = "APGE AI Studio (Code + Schema)"
 	_dock.add_child(title)
 
 	_mode_opt = OptionButton.new()
